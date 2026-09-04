@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import AccountingDashboard from "./AccountingDashboard";
 import { messageFromApiPayload } from "./apiMessages";
 import { BackupDownloadCard } from "./BackupDownloadCard";
+import CostForecastPanel from "./CostForecastPanel";
 import {
   accountingBucketLabelMap,
   accountingBucketOptions,
@@ -2407,6 +2408,7 @@ export default function App() {
               { id: "gas", label: "Diesel" },
               { id: "booking", label: "Booking" },
               { id: "costs", label: "Costs" },
+              { id: "forecast", label: "Forecast" },
               { id: "historical", label: "Historical" },
               { id: "work", label: "Work" },
               { id: "insights", label: "Insights" },
@@ -3231,6 +3233,15 @@ export default function App() {
               </div>
             </section>
           </div>
+        )}
+
+        {activeView === "forecast" && (
+          <CostForecastPanel
+            costEntries={costState.entries}
+            fuelEntries={gasEntries}
+            costSyncStatus={costSyncStatus}
+            fuelSyncStatus={gasTableState}
+          />
         )}
 
         {activeView === "work" && (

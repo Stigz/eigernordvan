@@ -508,6 +508,113 @@ th {
   font-size: 12px;
 }
 
+.cost-forecast-layout {
+  display: grid;
+  min-width: 0;
+}
+
+.cost-forecast-card {
+  gap: 24px;
+  min-width: 0;
+}
+
+.cost-forecast-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cost-forecast-remaining-card {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.cost-forecast-note {
+  border-left: 4px solid #60a5fa;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #eff6ff;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cost-forecast-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cost-forecast-section .table-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.cost-forecast-section > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cost-forecast-section > header > strong {
+  color: #334155;
+  font-size: 14px;
+}
+
+.cost-forecast-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cost-forecast-status.paid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.cost-forecast-status.upcoming {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.cost-forecast-status.missing {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.cost-forecast-amount-due {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.cost-forecast-basis {
+  color: #64748b;
+}
+
+.cost-forecast-history {
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 959px) {
+  .cost-forecast-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cost-forecast-section > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 620px) {
+  .cost-forecast-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .line-chart-shell {
   border: 1px solid #e2e8f0;
   border-radius: 14px;
