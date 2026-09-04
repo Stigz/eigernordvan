@@ -897,7 +897,7 @@ export default function App() {
       }
     });
 
-    return rows;
+    return rows.reverse();
   }, [trips]);
 
   const sortedGasEntries = useMemo(
