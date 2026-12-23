@@ -3,6 +3,9 @@ const timestampValue = (entry) => new Date(entry?.timestamp || "").getTime();
 export const hasKnownOdometer = (entry) => Number.isFinite(entry?.odometer_km) && entry.odometer_km > 0;
 
 export const fuelEfficiencyStatus = (entry) => {
+  if (entry?.estimated) {
+    return "Period estimate · excluded from efficiency";
+  }
   if (entry?.missed) {
     return hasKnownOdometer(entry) ? "Calculation skipped" : "No odometer · calculation skipped";
   }
@@ -44,6 +47,11 @@ export const fuelDataGapFallsBetweenFills = (entry, previousFill, currentFill) =
   if (!entry || !previousFill || !currentFill) {
     return false;
   }
+  if (entry.estimated && entry.period_start && entry.period_end) {
+    const previousDate = formatZurichDateISO(previousFill.timestamp);
+    const currentDate = formatZurichDateISO(currentFill.timestamp);
+    return entry.period_start <= currentDate && entry.period_end >= previousDate;
+  }
   if (entry.missed && hasKnownOdometer(entry)) {
     return entry.odometer_km > previousFill.odometer_km && entry.odometer_km < currentFill.odometer_km;
   }
@@ -70,6 +78,23 @@ export const findNeighboringKnownFills = (marker, entries) => {
   return { previous, next };
 };
 
+export const modeledFuelIntervalForEstimate = (estimate, entries) => {
+  if (!estimate?.estimated || !estimate.period_start || !estimate.period_end) return null;
+  const fills = entries
+    .filter((entry) => !entry.missed && !entry.partial && !entry.estimated && hasKnownOdometer(entry))
+    .sort(compareFuelEntriesByTime);
+  const previous = [...fills].reverse().find((entry) => formatZurichDateISO(entry.timestamp) < estimate.period_start);
+  const next = fills.find((entry) => formatZurichDateISO(entry.timestamp) > estimate.period_end);
+  const distance = next?.odometer_km - previous?.odometer_km;
+  if (!previous || !next || !(distance > 0) || Math.abs(distance - estimate.distance_km) > 1) return null;
+  const liters = entries.reduce((sum, entry) => {
+    if (entry.missed || entry.id === previous.id) return sum;
+    const time = timestampValue(entry);
+    return time > timestampValue(previous) && time <= timestampValue(next) ? sum + Number(entry.liters || 0) : sum;
+  }, 0);
+  return { liters, distanceKm: distance, litersPer100Km: liters / distance * 100 };
+};
+
 export const buildFuelEfficiencyIntervals = (entries, trips) => {
   const orderedTrips = [...trips].sort((a, b) => {
     if (a.start_km !== b.start_km) {
@@ -77,9 +102,9 @@ export const buildFuelEfficiencyIntervals = (entries, trips) => {
     }
     return timestampValue(a) - timestampValue(b);
   });
-  const calculationBreaks = entries.filter((entry) => entry.missed || !hasKnownOdometer(entry));
+  const calculationBreaks = entries.filter((entry) => entry.missed || entry.estimated || !hasKnownOdometer(entry));
   const measuredFills = entries
-    .filter((entry) => !entry.missed && hasKnownOdometer(entry))
+    .filter((entry) => !entry.missed && !entry.estimated && hasKnownOdometer(entry))
     .sort(compareKnownFuelEntriesByOdometer);
 
   const distanceBetween = (startKm, endKm) => {
@@ -144,3 +169,4 @@ export const buildFuelEfficiencyIntervals = (entries, trips) => {
 
   return intervals;
 };
+import { formatZurichDateISO } from "./dateFormatting";

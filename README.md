@@ -12,6 +12,19 @@ If a correction is needed in the future, the system should write a new event tha
 - **Backend:** Go AWS Lambda (`backend/`)
 - **API:** API Gateway HTTP (`/trip`, `/trips`, `/bookings`, `/work`, `/costs`)
 - **Storage:** DynamoDB tables for ledger, bookings, monthly work log, and costs (`id` primary key)
+
+The booking page offers overnight stays and same-day rentals. Guests pick up the van with a full diesel tank and refill it before returning it. They can leave the distance blank to see the minimum rental price and a question mark for unknown costs. Supplying a distance estimates diesel for the entire trip at 13 L/100 km using the dated Swiss TCS average. Guests pay for fuel at the pump. The booking and accounting amounts exclude it.
+
+- **Day rentals** use one date and local pick-up and return times. The price is CHF 10 plus CHF 0.60 for every kilometre. There is no cleaning fee. Adjacent time slots are allowed.
+- **Overnight stays** cost CHF 75 per night from November through March and CHF 100 per night from April through October. Each night includes 200 km. Extra kilometres cost CHF 0.50 each and standard cleaning costs CHF 100. Each occupied night uses its own date to determine the rate. The return date is free for new bookings.
+
+Owners can update payment and actual kilometres after saving. Previous fixed-rate bookings keep their agreed rates unless the owner applies seasonal pricing. See the [booking rules and API](docs/booking-calendar-plan.md).
+
+The start page offers three clearly separated entry points: **Van buchen** (`#book`) for public availability, price estimates and guest booking; **Diesel & km erfassen** (`#log`) for guided entry without history/accounting; and **Verwaltung** (`#workspace/km`) for the full workspace. The header lets visitors switch sections or return to the start at any time. Management requires the shared passcode, remembers access for the browser tab/session, and offers a lock button. Old workspace links still open their original view after unlocking; `#booking` opens standalone booking. This is a lightweight frontend access gate for the existing high-trust setup, not server-side authentication. Public booking loads anonymised availability and does not display owner booking records or editing/payment controls.
+
+The site offers a DE/EN switch in the upper right. German is the default for new visitors; the selection is saved in the browser for later visits.
+
+The navigation groups everyday use, booking, maintenance, finances and archives. Maintenance records capture upcoming jobs and completed services with dates/km, workshop, invoice references, parts, OEM part numbers, suppliers, quantities and CHF/EUR unit prices. Existing repair invoices can be linked; parts and planning estimates do not add charges. The Finance overview reuses the annual forecast and current simple-accounting km rate to show an optional annual funding scenario. All existing accounting rules remain unchanged. Shared maintenance and finance-plan data use `GET/PUT /maintenance`, with revision checks and inclusion in full and Excel backups. See [workspace design](docs/maintenance-financing.md).
 - **Infrastructure:** Terraform (`infra/`)
 
 ## Data model (MVP)
@@ -28,10 +41,12 @@ Each ledger entry stores:
 ## Future extensions (documented only)
 These are intentionally **not** implemented yet. They should attach as new ledger events or extra attributes without changing existing rows:
 - Odometer photo + OCR
-- Fuel cost logging
 - Confidence flags
 - Review states
 - Admin dashboard
+
+## Missed diesel fills
+The Diesel view has a separate entry for definite fills without receipts. Choose a date range and payer. Logged trips supply the distance, which can be corrected. The app suggests CHF/L and L/100 km from recorded fills when available; both can be edited. Enter the approximate CHF spent to see estimated litres (`CHF ÷ CHF/L`) and the implied L/100 km for that distance. The entry can be edited later. Its cost participates in accounting on the period end date, while its estimated litres are excluded from measured fuel-efficiency intervals. When recorded full fills bracket the period and their odometer difference matches the entered distance, the history also shows a modeled total L/100 km including those recorded fills.
 
 ## Local development
 ### Frontend
@@ -92,6 +107,9 @@ Response includes calculated `delta_km` and `trip_cost_chf`.
 ```
 
 `PUT /trip/{id}` and `DELETE /trip/{id}` are also supported for correcting or removing existing entries.
+
+For `user_name: "Vermietung"`, completed trips can also store `rental_amount_chf` (actual CHF received, including an explicit zero for a free rental) and `rental_received_by` (`Nic`, `Luki`, `Kayla`, `Jeanne`, or `shared_pot`). An optional `rental_note` stores the renter’s name or a reference (up to 1000 characters), including while payment is still open. Both payment fields are required to resolve the payment. Omit both to leave or reopen the rental as **Open**; existing rentals without these fields remain open. Rental kilometres never create owner usage charges. Received rental money is derived from the trip into both accounting calculations, with personally held income included in the recipient’s settlement. Editing, reopening or deleting the trip updates that income without a separate cost entry. Do not also enter the same payment manually under Costs. Trip fields are included in JSON and Excel backups.
+
 
 `GET /work` and `PUT /work`
 ```json
@@ -243,5 +261,4 @@ Suggested monthly cron:
 
 ## Notes for future features
 - **OCR** would attach a new event (`event_type = trip_ocr`) referencing the original trip ID.
-- **Fuel costs** would be a new event type with its own fields (never overwriting trips).
 - **Confidence flags** and **review states** should be separate events or attributes on new entries, never updates.

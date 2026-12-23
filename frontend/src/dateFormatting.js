@@ -26,6 +26,10 @@ const swissMonthFormatter = new Intl.DateTimeFormat("de-CH", {
   month: "long",
   year: "numeric",
 });
+const englishMonthFormatter = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  year: "numeric",
+});
 
 export const formatDateISO = (date) => {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
@@ -82,4 +86,7 @@ export const formatZurichDateISO = (value, fallback = "") => {
 };
 
 export const formatSwissMonth = (date) =>
-  date instanceof Date && !Number.isNaN(date.getTime()) ? swissMonthFormatter.format(date) : "—";
+  date instanceof Date && !Number.isNaN(date.getTime())
+    ? (getSavedLanguage() === "de" ? swissMonthFormatter : englishMonthFormatter).format(date)
+    : "—";
+import { getSavedLanguage } from "./siteLanguage";

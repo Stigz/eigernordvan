@@ -772,7 +772,8 @@ func buildAccountingProjection(input accountingProjectionInput) (accountingProje
 		people = append([]string(nil), defaultAccountingPeople...)
 	}
 
-	normalizedCosts := normalizeProjectionCostEntries(input.CostEntries)
+	projectionCosts := append(append([]costEntryPayload(nil), input.CostEntries...), rentalIncomeEntries(input.Trips)...)
+	normalizedCosts := normalizeProjectionCostEntries(projectionCosts)
 	liveCostEntries := make([]costEntryPayload, 0, len(normalizedCosts))
 	historicalCostEntries := make([]costEntryPayload, 0)
 	for _, entry := range normalizedCosts {
@@ -1215,6 +1216,10 @@ func filterWorkEntriesByPeriod(entries []workEntryPayload, period string) []work
 }
 
 func resolveAccountingBookingPerson(booking bookingRecord, people []string) string {
+	// A day rental is always guest income, even when an owner collects it.
+	if booking.PricingPolicy == dayPricingPolicy {
+		return ""
+	}
 	for _, candidate := range []string{booking.GuestName, booking.PaidBy, booking.PaidTo} {
 		if containsString(people, candidate) {
 			return candidate

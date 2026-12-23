@@ -45,3 +45,261 @@ button.day-cell:focus-visible {
   background: #dcfce7;
   color: #166534;
 }
+
+.booking-type-pill.blocked {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.booking-flow {
+  align-self: start;
+}
+
+.booking-step {
+  display: grid;
+  gap: 16px;
+}
+
+.booking-seasonal-rates {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #eff6ff;
+  font-size: 14px;
+}
+
+.booking-seasonal-rates > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.booking-seasonal-rates strong {
+  white-space: nowrap;
+}
+
+.booking-seasonal-rates p,
+.booking-agreed-rate p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.booking-rate-season {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.booking-agreed-rate {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.booking-step-label {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.booking-input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.booking-condition {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.booking-availability {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.booking-availability.available {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.booking-availability.unavailable,
+.booking-availability.invalid {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.booking-price {
+  font-size: 14px;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.booking-price h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+
+.booking-price dl {
+  margin: 0;
+}
+
+.booking-price dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+}
+
+.booking-price dt {
+  color: #475569;
+}
+
+.booking-price dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.booking-price .booking-total {
+  border-top: 1px solid #cbd5e1;
+  margin-top: 6px;
+  padding-top: 12px;
+  font-size: 16px;
+}
+
+.booking-price .booking-total dt {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.booking-price > p {
+  margin: 12px 0 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.booking-recap {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.booking-owner-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.booking-owner-actions > span {
+  margin-right: 4px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.booking-tank {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid #327764;
+  border-radius: 4px 10px 10px 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #193d3c;
+  background: #edf7f2;
+}
+
+.booking-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 12px;
+  background: #eef2f6;
+}
+
+.booking-mode button {
+  border: none;
+  border-radius: 9px;
+  padding: 11px 6px;
+  color: #425366;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  background: transparent;
+  cursor: pointer;
+}
+
+.booking-mode button[aria-pressed="true"] {
+  color: white;
+  background: #193d3c;
+}
+
+.booking-day-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.booking-day-inputs > :first-child {
+  grid-column: 1 / -1;
+}
+
+.booking-flow .field,
+.booking-flow .field input {
+  min-width: 0;
+}
+
+.booking-rate-season a {
+  color: #426961;
+  text-underline-offset: 2px;
+}
+
+.legend-pill.timed,
+.day-cell.timed {
+  color: #1e3a8a;
+  background: #bfdbfe;
+}
+
+@media (max-width: 390px) {
+  .booking-price {
+    padding: 12px;
+  }
+
+  .booking-price dl > div {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .booking-price dd {
+    margin-left: auto;
+  }
+
+  .booking-day-inputs input {
+    padding-inline: 8px;
+  }
+}

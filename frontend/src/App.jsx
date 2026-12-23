@@ -1,7 +1,14 @@
+import { isRental, rentalIsResolved, rentalSummary } from "./rentalIncome";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import AccountingDashboard from "./AccountingDashboard";
 import { messageFromApiPayload } from "./apiMessages";
 import { BackupDownloadCard } from "./BackupDownloadCard";
+import CostForecastPanel from "./CostForecastPanel";
+import MaintenancePanel from "./MaintenancePanel";
+import VanFinancePanel from "./VanFinancePanel";
+import WorkspaceNavigation from "./WorkspaceNavigation";
+import useVanWorkspace from "./useVanWorkspace";
+import { viewFromHash } from "./navigation";
 import {
   accountingBucketLabelMap,
   accountingBucketOptions,
@@ -14,6 +21,7 @@ import {
 } from "./accounting";
 import BookingPanel from "./booking/BookingPanel";
 import { convertToChf, fetchEurToChfRate } from "./currency";
+import { calculateFuelEstimate, loggedKmInPeriod, suggestFuelAssumptions } from "./fuelEstimate";
 import {
   formatDateISO,
   formatSwissDate,
@@ -27,9 +35,11 @@ import {
   compareFuelEntriesByTime,
   findNeighboringKnownFills,
   fuelEfficiencyStatus,
+  modeledFuelIntervalForEstimate,
 } from "./fuelTracking";
 import { buildKmModeOptions, namePresets } from "./quickIntakeFlow";
 import SimpleAccountingPanel from "./SimpleAccountingPanel";
+import { dialogText } from "./siteLanguage";
 import { buildDieselPersonTotals, buildKmPersonTotals } from "./simpleAccounting";
 
 const apiUrl = import.meta.env.VITE_API_URL;
@@ -48,6 +58,9 @@ const normalizeApiBaseUrl = (value) => {
 };
 
 const initialForm = {
+  rental_note: "",
+  rental_amount_chf: "",
+  rental_received_by: "",
   user_name: "",
   start_km: "",
   end_km: "",
@@ -77,6 +90,17 @@ const initialGasForm = {
   date: formatZurichDateISO(new Date()),
   note: "",
 };
+
+const initialEstimateForm = () => ({
+  user_name: "",
+  period_start: `${formatZurichDateISO(new Date()).slice(0, 7)}-01`,
+  period_end: formatZurichDateISO(new Date()),
+  distance_km: "",
+  price_chf_per_liter: "",
+  liters_per_100km: "",
+  paid_chf: "",
+  note: "",
+});
 
 const CurrencyConversionNote = ({ amount, currency, exchangeRate, onRetry }) => {
   if (currency !== "EUR") {
@@ -271,6 +295,7 @@ const normalizeFuelEntry = (entry) => {
   const note = typeof entry?.note === "string" ? entry.note.trim() : "";
   const missed = Boolean(entry?.missed || entry?.event_type === "fuel_missed");
   const partial = Boolean(entry?.partial || entry?.event_type === "fuel_partial" || entry?.event_type === "fuel_partial_updated");
+  const estimated = Boolean(entry?.estimated || entry?.event_type === "fuel_estimated" || entry?.event_type === "fuel_estimated_updated");
   const hasOdometerValue = entry?.odometer_km !== null && entry?.odometer_km !== undefined && entry?.odometer_km !== "";
   const parsedOdometerKM = hasOdometerValue ? Number(entry.odometer_km) : null;
   const odometerKM = parsedOdometerKM === 0 ? null : parsedOdometerKM;
@@ -294,6 +319,7 @@ const normalizeFuelEntry = (entry) => {
     odometer_km: odometerKM,
     missed,
     partial,
+    estimated,
     note,
     timestamp,
   };
@@ -794,9 +820,20 @@ const VanAccountingSandbox = () => {
   );
 };
 
-export default function App() {
-  const [activeView, setActiveView] = useState("km");
-  const [showQuickIntake, setShowQuickIntake] = useState(true);
+export default function App({ mode = "workspace" }) {
+  const isLogging = mode === "logging";
+  const [activeView, setActiveView] = useState(() => viewFromHash(window.location.hash.replace("#workspace/", "#")));
+  const showQuickIntake = isLogging;
+  useEffect(() => {
+    if (!isLogging) window.history.replaceState(null, "", `#workspace/${activeView}`);
+  }, [activeView, isLogging]);
+  useEffect(() => {
+    const followHash = () => {
+      if (window.location.hash.startsWith("#workspace/")) setActiveView(viewFromHash(window.location.hash.replace("#workspace/", "#")));
+    };
+    window.addEventListener("hashchange", followHash);
+    return () => window.removeEventListener("hashchange", followHash);
+  }, []);
   const [form, setForm] = useState(initialForm);
   const [status, setStatus] = useState({ state: "idle", message: "" });
   const [trips, setTrips] = useState([]);
@@ -806,6 +843,10 @@ export default function App() {
   const [gasForm, setGasForm] = useState(initialGasForm);
   const [gasStatus, setGasStatus] = useState({ state: "idle", message: "" });
   const [gasEditId, setGasEditId] = useState("");
+  const [showDieselEstimate, setShowDieselEstimate] = useState(false);
+  const [estimateEditId, setEstimateEditId] = useState("");
+  const [estimateForm, setEstimateForm] = useState(initialEstimateForm);
+  const [estimateStatus, setEstimateStatus] = useState({ state: "idle", message: "" });
   const [gasEntries, setGasEntries] = useState(() => parseFuelEntries());
   const [gasTableState, setGasTableState] = useState({ state: "loading", message: "Loading fuel entries..." });
   const [workState, setWorkState] = useState(() => parseWorkState());
@@ -830,12 +871,15 @@ export default function App() {
     cost_amount: "",
     cost_currency: "CHF",
     odometer_km: "",
+    partial: false,
+    date: formatZurichDateISO(new Date()),
   });
   const [quickIntakeStatus, setQuickIntakeStatus] = useState({ state: "idle", message: "" });
   const [eurToChf, setEurToChf] = useState({ state: "idle", rate: null, date: "", message: "" });
   const skipNextWorkPersistRef = useRef(false);
 
   const apiBaseUrl = useMemo(() => normalizeApiBaseUrl(apiUrl), []);
+  const vanWorkspace = useVanWorkspace(apiBaseUrl, !isLogging);
   const latestEndKm = useMemo(
     () => (trips.length === 0 ? null : Math.max(...trips.map((trip) => trip.end_km))),
     [trips],
@@ -872,6 +916,7 @@ export default function App() {
   );
 
   const kmPersonTotals = useMemo(() => buildKmPersonTotals(trips, corePeople), [trips]);
+  const rentalTotals = useMemo(() => rentalSummary(trips, corePeople), [trips]);
   const dieselPersonTotals = useMemo(() => buildDieselPersonTotals(gasEntries, corePeople), [gasEntries]);
 
   const tableRows = useMemo(() => {
@@ -896,7 +941,7 @@ export default function App() {
       }
     });
 
-    return rows;
+    return rows.reverse();
   }, [trips]);
 
   const sortedGasEntries = useMemo(
@@ -955,7 +1000,7 @@ export default function App() {
   );
 
   const fuelEntriesWithoutOdometer = useMemo(
-    () => gasEntries.filter((entry) => !entry.missed && entry.odometer_km === null),
+    () => gasEntries.filter((entry) => !entry.missed && !entry.estimated && entry.odometer_km === null),
     [gasEntries],
   );
 
@@ -963,6 +1008,22 @@ export default function App() {
     () => fuelEfficiencyIntervals.filter((interval) => !interval.suspicious),
     [fuelEfficiencyIntervals],
   );
+
+  const estimateAssumptions = useMemo(
+    () => suggestFuelAssumptions(gasEntries, trustedFuelEfficiencyIntervals),
+    [gasEntries, trustedFuelEfficiencyIntervals],
+  );
+  const loggedPeriodKm = useMemo(
+    () => loggedKmInPeriod(trips, estimateForm.period_start, estimateForm.period_end),
+    [trips, estimateForm.period_start, estimateForm.period_end],
+  );
+  const estimateDistanceKm = estimateForm.distance_km === "" ? loggedPeriodKm : Number(estimateForm.distance_km);
+  const estimatePreview = calculateFuelEstimate({
+    km: estimateDistanceKm,
+    litersPer100Km: estimateForm.liters_per_100km || estimateAssumptions.litersPer100Km,
+    priceCHFPerLiter: estimateForm.price_chf_per_liter || estimateAssumptions.priceCHFPerLiter,
+    paidCHF: estimateForm.paid_chf,
+  });
 
   const missedFuelImpacts = useMemo(() => {
     return gasEntries
@@ -1411,8 +1472,8 @@ export default function App() {
       }
     };
 
-    loadWorkFromApi();
-  }, [apiBaseUrl]);
+    if (!isLogging) loadWorkFromApi();
+  }, [apiBaseUrl, isLogging]);
 
   const persistWorkStateToApi = async (nextState, { skipNextLocalPersist = false } = {}) => {
     const response = await fetch(`${apiBaseUrl}/work`, {
@@ -1432,7 +1493,7 @@ export default function App() {
 
   useEffect(() => {
     const persistWorkToApi = async () => {
-      if (!apiBaseUrl || !isWorkLoaded) {
+      if (isLogging || !apiBaseUrl || !isWorkLoaded) {
         return;
       }
       if (skipNextWorkPersistRef.current) {
@@ -1452,7 +1513,7 @@ export default function App() {
       }
     };
     persistWorkToApi();
-  }, [apiBaseUrl, isWorkLoaded, workState]);
+  }, [apiBaseUrl, isWorkLoaded, workState, isLogging]);
 
   useEffect(() => {
     const loadCostsFromApi = async () => {
@@ -1489,8 +1550,8 @@ export default function App() {
       }
     };
 
-    loadCostsFromApi();
-  }, [apiBaseUrl]);
+    if (!isLogging) loadCostsFromApi();
+  }, [apiBaseUrl, isLogging]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -1590,12 +1651,18 @@ export default function App() {
 
       const startKm = parseOptionalNumberInput(form.start_km);
       const endKm = parseOptionalNumberInput(form.end_km);
+      if (isRental(form) && String(form.rental_amount_chf || "").trim() !== "" && endKm === null) {
+        setStatus({ state: "error", message: "Add an end odometer to save the rental payment." });
+        return;
+      }
       const response = await fetch(targetUrl, {
         method: isEditing ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          ...(isRental(form) && String(form.rental_amount_chf || "").trim() !== "" && endKm !== null ? { rental_amount_chf: parseOptionalNumberInput(form.rental_amount_chf), rental_received_by: form.rental_received_by } : {}),
+          ...(isRental(form) ? { rental_note: form.rental_note || "" } : {}),
           user_name: form.user_name.trim(),
           date: form.date,
           ...(startKm !== null ? { start_km: startKm } : {}),
@@ -1613,7 +1680,11 @@ export default function App() {
       const isOpenTrip = payload.is_open || payload.event_type === "trip_manual_open";
       const message = isOpenTrip
         ? "Trip start saved. Add an end odometer later to close it."
-        : `Saved. Distance: ${payload.delta_km.toFixed(1)} km · Cost: CHF ${payload.trip_cost_chf.toFixed(2)}`;
+        : isRental(form)
+          ? String(form.rental_amount_chf || "").trim() !== ""
+            ? `Rental saved · CHF ${Number(form.rental_amount_chf).toFixed(2)} received`
+            : "Rental saved · payment open"
+          : `Saved. Distance: ${payload.delta_km.toFixed(1)} km · Cost: CHF ${payload.trip_cost_chf.toFixed(2)}`;
       setStatus({ state: "success", message });
       setEditId("");
       setForm((prev) => ({ ...initialForm, user_name: prev.user_name, date: formatZurichDateISO(new Date()) }));
@@ -1710,10 +1781,81 @@ export default function App() {
     }
   };
 
+  const handleEstimateSubmit = async (event) => {
+    event.preventDefault();
+    const person = estimateForm.user_name.trim();
+    const price = Number(estimateForm.price_chf_per_liter || estimateAssumptions.priceCHFPerLiter);
+    const consumption = Number(estimateForm.liters_per_100km || estimateAssumptions.litersPer100Km);
+    if (!person || !estimateForm.period_start || !estimateForm.period_end || estimateForm.period_end < estimateForm.period_start) {
+      setEstimateStatus({ state: "error", message: "Choose a person and a valid date range." });
+      return;
+    }
+    if (!estimatePreview || !(estimatePreview.savedCHF > 0)) {
+      setEstimateStatus({ state: "error", message: "Enter the CHF spent, and check the km, price and consumption." });
+      return;
+    }
+    if (!apiBaseUrl) {
+      setEstimateStatus({ state: "error", message: "Missing API URL configuration." });
+      return;
+    }
+    setEstimateStatus({ state: "loading", message: "Saving period estimate..." });
+    try {
+      const response = await fetch(estimateEditId ? `${apiBaseUrl}/fuel/${estimateEditId}` : `${apiBaseUrl}/fuel`, {
+        method: estimateEditId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_name: person,
+          date: estimateForm.period_end,
+          period_start: estimateForm.period_start,
+          period_end: estimateForm.period_end,
+          distance_km: estimateDistanceKm,
+          price_chf_per_liter: price,
+          liters_per_100km: consumption,
+          fuel_cost_chf: estimatePreview.savedCHF,
+          liters: estimatePreview.estimatedLiters,
+          estimated: true,
+          note: estimateForm.note.trim(),
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        setEstimateStatus({ state: "error", message: messageFromApiPayload(payload, "Could not save estimate.") });
+        return;
+      }
+      setEstimateEditId("");
+      setEstimateForm((current) => ({ ...initialEstimateForm(), user_name: current.user_name }));
+      setEstimateStatus({ state: "success", message: "Diesel spending saved. Litres remain marked as estimated." });
+      await loadFuelEntries();
+    } catch (_error) {
+      setEstimateStatus({ state: "error", message: "Network error while saving estimate." });
+    }
+  };
+
+  const handleEditEstimate = (entry) => {
+    setShowDieselEstimate(true);
+    setEstimateEditId(entry.id);
+    setGasEditId("");
+    setEstimateForm({
+      user_name: entry.user_name,
+      period_start: entry.period_start || formatZurichDateISO(entry.timestamp),
+      period_end: entry.period_end || formatZurichDateISO(entry.timestamp),
+      distance_km: String(entry.distance_km || ""),
+      price_chf_per_liter: String(entry.price_chf_per_liter || ""),
+      liters_per_100km: String(entry.liters_per_100km || ""),
+      paid_chf: String(entry.cost_chf),
+      note: entry.note || "",
+    });
+    setEstimateStatus({ state: "idle", message: "" });
+    window.setTimeout(() => document.getElementById("missed-diesel-fills")?.scrollIntoView({ behavior: "smooth" }), 0);
+  };
+
   const handleEdit = (trip) => {
     setActiveView("km");
     setEditId(trip.id);
     setForm({
+      rental_note: trip.rental_note || "",
+      rental_amount_chf: trip.rental_amount_chf == null ? "" : String(trip.rental_amount_chf),
+      rental_received_by: trip.rental_received_by || "",
       user_name: trip.user_name,
       start_km: String(trip.start_km.toFixed(1)),
       end_km: String(trip.end_km.toFixed(1)),
@@ -1726,6 +1868,7 @@ export default function App() {
     setActiveView("km");
     setEditId("");
     setForm({
+      ...initialForm,
       user_name: "",
       start_km: String(gap.start_km.toFixed(1)),
       end_km: String(gap.end_km.toFixed(1)),
@@ -1743,7 +1886,7 @@ export default function App() {
   };
 
   const handleDelete = async (trip) => {
-    const shouldDelete = window.confirm(`Delete trip from ${trip.start_km.toFixed(1)} to ${trip.end_km.toFixed(1)} km?`);
+    const shouldDelete = window.confirm(dialogText(`Delete trip from ${trip.start_km.toFixed(1)} to ${trip.end_km.toFixed(1)} km?`));
     if (!shouldDelete) {
       return;
     }
@@ -1765,11 +1908,12 @@ export default function App() {
     }
   };
 
-  const handleDeleteGas = (_entryId) => {
-    setGasStatus({ state: "error", message: "Fuel deletion is not available yet. Add a correction entry instead." });
-  };
-
   const handleEditGas = (entry) => {
+    if (entry.estimated) {
+      handleEditEstimate(entry);
+      return;
+    }
+    setShowDieselEstimate(false);
     setGasEditId(entry.id);
     setGasForm({
       user_name: entry.user_name,
@@ -1865,6 +2009,10 @@ export default function App() {
 
   const handleCostSubmit = async (event) => {
     event.preventDefault();
+    if (costForm.source_id && costState.entries.some((entry) => entry.source_type === "maintenance" && entry.source_id === costForm.source_id)) {
+      setCostSyncStatus({ state: "error", message: "Für diesen Service ist bereits ein Kostenbeleg erfasst." });
+      return;
+    }
     const amount = Number(costForm.amount_chf);
     if (!Number.isFinite(amount) || amount <= 0) {
       setCostSyncStatus({ state: "error", message: "Amount must be greater than 0." });
@@ -1898,7 +2046,8 @@ export default function App() {
       bucket: costForm.type === "transfer" ? "settlement" : costForm.bucket,
       funding_account: costForm.type === "transfer" ? "personal" : costForm.funding_account,
       allocation_basis: costForm.type === "transfer" ? "none" : costForm.allocation_basis,
-      source_type: "manual",
+      source_type: costForm.source_id && costForm.type === "expense" ? "maintenance" : "manual",
+      source_id: costForm.type === "expense" ? costForm.source_id || "" : "",
       historical_only: Boolean(costForm.historical_only),
       notes: costForm.notes.trim(),
       created_at: now,
@@ -1968,7 +2117,7 @@ export default function App() {
   };
 
   const handleImportHistoricalDataset = async () => {
-    const raw = window.prompt("Paste lines as: description<TAB>amount (one per line).");
+    const raw = window.prompt(dialogText("Paste lines as: description<TAB>amount (one per line)."));
     if (!raw) {
       return;
     }
@@ -2056,6 +2205,13 @@ export default function App() {
     setCostSyncStatus({ state: "success", message: `Imported ${savedEntries.length} historical entries with categories.` });
   };
 
+  const resetQuickIntake = (changePerson = false) => {
+    setQuickIntakeStage(changePerson ? "person" : "action");
+    if (changePerson) setQuickIntakePerson("");
+    setQuickIntakeStatus({ state: "idle", message: "" });
+    setQuickIntakeForm({ start_km: openTrip ? String(openTrip.start_km) : latestEndKm !== null ? String(latestEndKm) : "", end_km: "", liters: "", cost_amount: "", cost_currency: "CHF", odometer_km: "", partial: false, date: formatZurichDateISO(new Date()) });
+  };
+
   const submitQuickIntake = async (event) => {
     event.preventDefault();
     const normalizedPerson = quickIntakePerson.trim();
@@ -2068,12 +2224,13 @@ export default function App() {
       return;
     }
 
+    if (quickIntakeStatus.state === "loading") return;
     if (quickIntakeAction === "gas") {
       const liters = Number(quickIntakeForm.liters);
       const enteredCost = Number(quickIntakeForm.cost_amount);
       const costCHF = convertToChf(enteredCost, quickIntakeForm.cost_currency, eurToChf.rate);
-      const odometer = Number(quickIntakeForm.odometer_km);
-      if (!(liters > 0 && enteredCost > 0 && odometer >= 0)) {
+      const odometer = parseOptionalNumberInput(quickIntakeForm.odometer_km);
+      if (!(liters > 0 && enteredCost > 0 && odometer !== null && odometer >= 0)) {
         setQuickIntakeStatus({ state: "error", message: "For diesel, enter liters, total cost, and odometer." });
         return;
       }
@@ -2091,6 +2248,8 @@ export default function App() {
             liters,
             fuel_cost_chf: costCHF,
             odometer_km: odometer,
+            partial: quickIntakeForm.partial,
+            date: quickIntakeForm.date,
           }),
         });
         const payload = await response.json();
@@ -2102,21 +2261,21 @@ export default function App() {
         setQuickIntakeStatus({ state: "error", message: "Network error while saving diesel entry." });
         return;
       }
-      setQuickIntakeStatus({ state: "success", message: "Saved diesel entry. Opening main page..." });
+      setQuickIntakeStatus({ state: "success", message: "Diesel saved. You can add another entry or switch sections above." });
       await loadFuelEntries();
       await loadIntakeContext();
-      setTimeout(() => setShowQuickIntake(false), 400);
+      setQuickIntakeStage("done");
       return;
     }
 
     const startKm = parseOptionalNumberInput(quickIntakeForm.start_km);
     const endKm = parseOptionalNumberInput(quickIntakeForm.end_km);
     const hasOpenTrip = Boolean(openTrip);
-    if (quickIntakeKmMode === "start" && startKm === null) {
+    if (["start", "both"].includes(quickIntakeKmMode) && startKm === null) {
       setQuickIntakeStatus({ state: "error", message: "Enter a start odometer to log trip start." });
       return;
     }
-    if (quickIntakeKmMode === "end" && endKm === null) {
+    if (["end", "both"].includes(quickIntakeKmMode) && endKm === null) {
       setQuickIntakeStatus({ state: "error", message: "Enter an end odometer to close trip." });
       return;
     }
@@ -2135,6 +2294,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           user_name: normalizedPerson,
+          date: quickIntakeForm.date,
           ...(quickIntakeKmMode === "start" ? { start_km: startKm } : {}),
           ...(quickIntakeKmMode === "end" ? { end_km: endKm } : {}),
           ...(quickIntakeKmMode === "both" ? { start_km: startKm, end_km: endKm } : {}),
@@ -2147,12 +2307,12 @@ export default function App() {
       }
       setQuickIntakeStatus({
         state: "success",
-        message: payload.is_open ? "Trip start saved. Opening main page..." : "Trip saved. Opening main page...",
+        message: payload.is_open ? "Trip start saved. Come back after driving to enter the end odometer." : "Trip saved. You can add another entry or switch sections above.",
       });
       await loadTrips();
       await loadOpenTrip();
       await loadIntakeContext();
-      setTimeout(() => setShowQuickIntake(false), 400);
+      setQuickIntakeStage("done");
     } catch (_error) {
       setQuickIntakeStatus({ state: "error", message: "Network error while saving KM entry." });
     }
@@ -2168,12 +2328,9 @@ export default function App() {
       {showQuickIntake && (
         <section className="quick-intake-shell">
           <div className="quick-intake-card">
-            <button type="button" className="quick-intake-close" onClick={() => setShowQuickIntake(false)} aria-label="Close quick intake">
-              ×
-            </button>
-            <p className="quick-intake-hint">Click × to go to the main page.</p>
-            <h2>Quick trip / diesel entry</h2>
-            <p className="subtitle">One decision at a time. The next options adapt to what you click.</p>
+            <p className="eyebrow">Log fuel & kilometres</p>
+            <h1>Record a drive or a fill-up</h1>
+            <p className="subtitle">Choose your name, then enter a drive or a fuel receipt. No account or passcode needed.</p>
             <form className="form" onSubmit={submitQuickIntake}>
               {quickIntakeStage === "person" && (
                 <>
@@ -2228,7 +2385,7 @@ export default function App() {
               {quickIntakeStage === "action" && (
                 <>
                   <p className="eyebrow">Step 2</p>
-                  <h3 className="quick-intake-step-title">What should we log for {quickIntakePerson}?</h3>
+                  <h3 className="quick-intake-step-title">{`What should we log for ${quickIntakePerson}?`}</h3>
                   <div className="quick-choice-grid two-up">
                     <button
                       type="button"
@@ -2239,7 +2396,7 @@ export default function App() {
                       }}
                     >
                       <strong>New drive</strong>
-                      <small>Track KM start/end flow</small>
+                      <small>Enter the odometer before or after driving</small>
                     </button>
                     <button
                       type="button"
@@ -2250,7 +2407,7 @@ export default function App() {
                       }}
                     >
                       <strong>Tank fill</strong>
-                      <small>Track liters + CHF/EUR + odometer</small>
+                      <small>Use the litres, total price and odometer from your fill-up</small>
                     </button>
                   </div>
                   <div className="form-actions">
@@ -2264,7 +2421,7 @@ export default function App() {
               {quickIntakeStage === "kmMode" && (
                 <>
                   <p className="eyebrow">Step 3</p>
-                  <h3 className="quick-intake-step-title">Choose KM flow</h3>
+                  <h3 className="quick-intake-step-title">When are you logging the drive?</h3>
                   <div className="quick-choice-grid">
                     {kmModeOptions.map((option) => (
                       <button
@@ -2291,6 +2448,10 @@ export default function App() {
 
               {quickIntakeStage === "details" && (
                 <>
+                  <p className="eyebrow">Final step</p>
+                  <h3 className="quick-intake-step-title">{quickIntakeAction === "km" ? "Enter the odometer reading" : "Enter your fuel receipt"}</h3>
+                  <p className="subtitle">{quickIntakePerson}</p>
+                  <label className="field"><span>Date</span><input type="date" value={quickIntakeForm.date} onChange={(event) => setQuickIntakeForm((prev) => ({ ...prev, date: event.target.value }))} required /></label>
                   {quickIntakeAction === "km" ? (
                     <>
                       {(quickIntakeKmMode === "start" || quickIntakeKmMode === "both") && (
@@ -2303,6 +2464,7 @@ export default function App() {
                             step="0.1"
                             value={quickIntakeForm.start_km}
                             onChange={(event) => setQuickIntakeForm((prev) => ({ ...prev, start_km: event.target.value }))}
+                            required
                             placeholder={
                               intakeContext?.suggested_start_km !== null ? `Suggested: ${Number(intakeContext.suggested_start_km).toFixed(1)}` : "Enter start KM"
                             }
@@ -2319,6 +2481,7 @@ export default function App() {
                             step="0.1"
                             value={quickIntakeForm.end_km}
                             onChange={(event) => setQuickIntakeForm((prev) => ({ ...prev, end_km: event.target.value }))}
+                            required
                             placeholder="Enter end KM"
                           />
                         </label>
@@ -2380,6 +2543,7 @@ export default function App() {
                       </label>
                     </>
                   )}
+                  {quickIntakeAction === "gas" && <label className="field"><span>Tank fill</span><select value={quickIntakeForm.partial ? "partial" : "full"} onChange={(event) => setQuickIntakeForm((prev) => ({ ...prev, partial: event.target.value === "partial" }))}><option value="full">Full tank</option><option value="partial">Partial fill</option></select></label>}
                   <div className="form-actions">
                     <button
                       type="button"
@@ -2388,44 +2552,29 @@ export default function App() {
                     >
                       Back
                     </button>
-                    <button type="submit" className="submit">
-                      Save & open main page
+                    <button type="submit" className="submit" disabled={quickIntakeStatus.state === "loading"}>
+                      {quickIntakeStatus.state === "loading" ? "Saving…" : "Save entry"}
                     </button>
                   </div>
                 </>
               )}
+              {quickIntakeStage === "done" && <div className="form-actions"><button type="button" className="submit" onClick={() => resetQuickIntake()}>Add another entry</button><button type="button" className="cancel" onClick={() => resetQuickIntake(true)}>Change person</button></div>}
             </form>
-            {quickIntakeStatus.state !== "idle" && <div className={`status ${quickIntakeStatus.state}`}>{quickIntakeStatus.message}</div>}
+            {quickIntakeStatus.state !== "idle" && <div className={`status ${quickIntakeStatus.state}`} role="status">{quickIntakeStatus.message}</div>}
           </div>
         </section>
       )}
-      <main className="layout layout-stack">
+      {!isLogging && <main className="layout layout-stack">
         <BackupDownloadCard apiBaseUrl={apiBaseUrl}>
-          <div className="view-switcher" role="tablist" aria-label="Ledger views">
-            {[
-              { id: "km", label: "KM" },
-              { id: "gas", label: "Diesel" },
-              { id: "booking", label: "Booking" },
-              { id: "costs", label: "Costs" },
-              { id: "historical", label: "Historical" },
-              { id: "work", label: "Work" },
-              { id: "insights", label: "Insights" },
-              { id: "accounting", label: "Accounting" },
-              { id: "accountingArchive", label: "Accounting archive" },
-            ].map((view) => (
-              <button
-                key={view.id}
-                type="button"
-                role="tab"
-                aria-selected={activeView === view.id}
-                className={`segment-btn ${activeView === view.id ? "active" : ""}`}
-                onClick={() => setActiveView(view.id)}
-              >
-                {view.label}
-              </button>
-            ))}
-          </div>
+          <WorkspaceNavigation activeView={activeView} onNavigate={setActiveView} />
         </BackupDownloadCard>
+
+        {["maintenance", "serviceHistory", "maintenanceArchive"].includes(activeView) && <MaintenancePanel workspace={vanWorkspace} costEntries={costState.entries} trips={trips} fuelEntries={gasEntries} view={activeView} onNavigate={setActiveView} onRecordCost={(service) => {
+          setCostForm({ ...initialCostForm, date: service.date || formatZurichDateISO(new Date()), description: service.title, category: "repairs_service", source_id: service.id, notes: service.invoice_reference || "" });
+          setActiveView("costs");
+        }} />}
+
+        {activeView === "finance" && <VanFinancePanel workspace={vanWorkspace} costEntries={costState.entries} fuelEntries={gasEntries} people={workPeople} onNavigate={setActiveView} costSyncStatus={costSyncStatus} fuelSyncStatus={gasTableState} />}
 
         {activeView === "km" && (
           <div className="panel-grid">
@@ -2482,6 +2631,22 @@ export default function App() {
                     onChange={handleChange}
                   />
                 </label>
+                {isRental(form) && <fieldset className="form">
+                  <legend>Rental payment</legend>
+                  <p className="field-hint">Record the actual payment for this rental. Leave it open until the amount and recipient are known. Rental km are excluded from owner charges.</p>
+                  <label className="field"><span>Renter / reference (optional)</span>
+                    <input name="rental_note" type="text" maxLength="1000" placeholder="e.g. Roman" value={form.rental_note || ""} onChange={handleChange} />
+                  </label>
+                  <label className="field"><span>Amount received (CHF)</span>
+                    <input name="rental_amount_chf" type="number" min="0" step="0.01" placeholder="e.g. 15" value={form.rental_amount_chf || ""} onChange={handleChange} />
+                  </label>
+                  <label className="field"><span>Received by</span><select name="rental_received_by" value={form.rental_received_by || ""} onChange={handleChange} required={String(form.rental_amount_chf || "").trim() !== ""}>
+                    <option value="">Choose recipient</option>
+                    {corePeople.map((person) => <option key={person} value={person}>{person}</option>)}
+                    <option value="shared_pot">Shared pot</option>
+                  </select></label>
+                  <p className="field-hint">Leave the amount empty to keep this rental open. To record CHF 15 from Roman, enter 15, choose who received it, and add Roman as the reference.</p>
+                </fieldset>}
                 <div className="form-actions">
                   <button className="submit" type="submit" disabled={status.state === "loading"}>
                     {status.state === "loading" ? "Saving..." : editId ? "Update entry" : "Submit"}
@@ -2514,13 +2679,13 @@ export default function App() {
                   <article className="summary-card compact-summary-card" key={person.person}>
                     <p className="summary-label">{person.person}</p>
                     <p className="summary-value">{person.km.toFixed(1)} km</p>
-                    <p className="summary-hint">{person.trips} trip{person.trips === 1 ? "" : "s"}</p>
+                    <p className="summary-hint">{`${person.trips} ${person.trips === 1 ? "trip" : "trips"}`}</p>
                   </article>
                 ))}
                 <article className="summary-card compact-summary-card excluded-total-card">
                   <p className="summary-label">Vermietung</p>
                   <p className="summary-value">{kmPersonTotals.excludedKm.toFixed(1)} km</p>
-                  <p className="summary-hint">Shown, but never charged</p>
+                  <p className="summary-hint">{`CHF ${rentalTotals.receivedCHF.toFixed(2)} received · ${rentalTotals.openCount} open`}</p>
                 </article>
               </div>
 
@@ -2536,7 +2701,7 @@ export default function App() {
                         <th>Start</th>
                         <th>End</th>
                         <th>Δ km</th>
-                        <th>CHF</th>
+                        <th>Charge / rental income (CHF)</th>
                         <th>Conflicts</th>
                         <th>Actions</th>
                       </tr>
@@ -2570,7 +2735,10 @@ export default function App() {
                               <td>{row.trip.start_km.toFixed(1)}</td>
                               <td>{row.trip.end_km.toFixed(1)}</td>
                               <td>{row.trip.delta_km.toFixed(1)}</td>
-                              <td>{row.trip.trip_cost_chf.toFixed(2)}</td>
+                              <td>{isRental(row.trip) ? rentalIsResolved(row.trip, corePeople)
+                                ? <><strong>CHF {Number(row.trip.rental_amount_chf).toFixed(2)}</strong><br /><small>{row.trip.rental_received_by === "shared_pot" ? "Shared pot" : row.trip.rental_received_by}</small></>
+                                : <strong className="fuel-warning">Payment open</strong>
+                                : row.trip.trip_cost_chf.toFixed(2)}{isRental(row.trip) && row.trip.rental_note && <><br /><small>{row.trip.rental_note}</small></>}</td>
                               <td>
                                 {conflictMap.get(row.trip.id)?.length ? (
                                   <ul className="conflict-list">
@@ -2585,7 +2753,7 @@ export default function App() {
                               <td>
                                 <div className="row-actions">
                                   <button type="button" className="table-btn" onClick={() => handleEdit(row.trip)}>
-                                    Edit
+                                    {isRental(row.trip) ? "Edit rental / payment" : "Edit"}
                                   </button>
                                   <button type="button" className="table-btn danger" onClick={() => handleDelete(row.trip)}>
                                     Delete
@@ -2606,12 +2774,15 @@ export default function App() {
 
         {activeView === "gas" && (
           <div className="panel-grid">
-            <section className="card">
+            {!showDieselEstimate && <section className="card">
               <header>
                 <p className="eyebrow">Diesel ledger</p>
                 <h1>{gasEditId ? "Edit diesel entry" : "Record diesel fill"}</h1>
                 <p className="subtitle">Save what you know. Missing information will never create a fake efficiency result.</p>
               </header>
+              <button type="button" className="diesel-fallback-button" onClick={() => { setGasEditId(""); setShowDieselEstimate(true); }}>
+                Forgot a fill? Estimate from CHF <span aria-hidden="true">→</span>
+              </button>
               <form className="form" onSubmit={handleGasSubmit}>
                 <label className="field">
                   <span>User name</span>
@@ -2637,7 +2808,7 @@ export default function App() {
                     <option value="full">Full tank</option>
                     <option value="partial">Partial tank</option>
                     <option value="missed" disabled={cannotConvertRecordedFillToMissed}>
-                      Forgotten fill (no receipt)
+                      Forgotten fill (no amount known)
                     </option>
                   </select>
                   <small className="field-hint">
@@ -2646,7 +2817,7 @@ export default function App() {
                       : gasFillType === "partial"
                         ? "Liters and cost are kept and combined with the next full tank for efficiency."
                         : gasFillType === "missed"
-                          ? "Use this when a fill happened but no receipt was entered. The affected calculation is skipped."
+                          ? "Use this only when no CHF amount is known. If you know approximate spending, use Missed diesel fills."
                           : "The normal choice when the tank was filled completely."}
                   </small>
                 </label>
@@ -2746,7 +2917,79 @@ export default function App() {
                 </div>
               </form>
               {gasStatus.state !== "idle" && <div className={`status ${gasStatus.state}`}>{gasStatus.message}</div>}
-            </section>
+            </section>}
+
+            {showDieselEstimate && <section className="card" id="missed-diesel-fills">
+              <button type="button" className="diesel-back-button" onClick={() => { setShowDieselEstimate(false); setEstimateEditId(""); setEstimateForm(initialEstimateForm()); setEstimateStatus({ state: "idle", message: "" }); }}>
+                <span aria-hidden="true">←</span> Back to regular fill
+              </button>
+              <header>
+                <p className="eyebrow">Missing tank receipts</p>
+                <h2>{estimateEditId ? "Edit period estimate" : "Estimate diesel for a period"}</h2>
+                <p className="subtitle">For fills without receipts: enter the amount spent. Litres and consumption stay marked as estimates.</p>
+              </header>
+              <form className="form" onSubmit={handleEstimateSubmit}>
+                <label className="field">
+                  <span>Who paid?</span>
+                  <input type="text" list="name-presets" value={estimateForm.user_name} onChange={(event) => setEstimateForm((current) => ({ ...current, user_name: event.target.value }))} required />
+                </label>
+                <div className="inline-grid">
+                  <label className="field">
+                    <span>From</span>
+                    <input type="date" value={estimateForm.period_start} onChange={(event) => setEstimateForm((current) => ({ ...current, period_start: event.target.value }))} required />
+                  </label>
+                  <label className="field">
+                    <span>To</span>
+                    <input type="date" min={estimateForm.period_start} value={estimateForm.period_end} onChange={(event) => setEstimateForm((current) => ({ ...current, period_end: event.target.value }))} required />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>Approximate amount spent (CHF)</span>
+                  <input type="number" min="0.01" step="0.01" value={estimateForm.paid_chf} onChange={(event) => setEstimateForm((current) => ({ ...current, paid_chf: event.target.value }))} required />
+                  <small className="field-hint">Use the amount he remembers, such as CHF 500. If unknown, use the km-based suggestion. Accounting records it on the period end date.</small>
+                </label>
+                {estimatePreview?.savedCHF && <div className="diesel-estimate-result">
+                  <strong>Estimated litres and consumption</strong>
+                  <p>{`CHF ${estimatePreview.savedCHF.toFixed(2)} ÷ diesel price ≈ ${estimatePreview.estimatedLiters.toFixed(2)} L. Across ${estimateDistanceKm.toFixed(1)} km, that implies ${estimatePreview.impliedLitersPer100Km.toFixed(2)} L/100 km.`}</p>
+                  <small>This period entry is excluded from measured efficiency.</small>
+                </div>}
+                <details className="diesel-estimate-options">
+                  <summary>Adjust km, price or consumption</summary>
+                  <label className="field">
+                    <span>Distance (km)</span>
+                    <input type="number" min="0.1" step="0.1" placeholder={String(loggedPeriodKm)} value={estimateForm.distance_km} onChange={(event) => setEstimateForm((current) => ({ ...current, distance_km: event.target.value }))} />
+                    <small className="field-hint">{loggedPeriodKm.toFixed(1)} km from logged drives in this period. Leave blank to use that figure, or correct it here.</small>
+                  </label>
+                  <div className="inline-grid">
+                  <label className="field">
+                    <span>Diesel price (CHF/L)</span>
+                    <input type="number" min="0.01" step="0.01" placeholder={String(estimateAssumptions.priceCHFPerLiter)} value={estimateForm.price_chf_per_liter} onChange={(event) => setEstimateForm((current) => ({ ...current, price_chf_per_liter: event.target.value }))} />
+                    <small className="field-hint">{estimateAssumptions.priceFromHistory ? "Suggested from recorded fills" : "Starter estimate"}</small>
+                  </label>
+                  <label className="field">
+                    <span>Consumption (L/100 km)</span>
+                    <input type="number" min="0.01" step="0.01" placeholder={String(estimateAssumptions.litersPer100Km)} value={estimateForm.liters_per_100km} onChange={(event) => setEstimateForm((current) => ({ ...current, liters_per_100km: event.target.value }))} />
+                    <small className="field-hint">{estimateAssumptions.consumptionFromHistory ? "Suggested from reliable full tank intervals" : "Starter estimate"}</small>
+                  </label>
+                  </div>
+                </details>
+                <p className="field-hint">
+                  {estimatePreview
+                    ? `Suggestion: ${estimatePreview.suggestedLiters.toFixed(2)} L × CHF ${Number(estimateForm.price_chf_per_liter || estimateAssumptions.priceCHFPerLiter).toFixed(2)} = CHF ${estimatePreview.suggestedCHF.toFixed(2)}.`
+                    : "Enter a distance greater than zero to see a suggestion."}
+                </p>
+                <label className="field">
+                  <span>Note (optional)</span>
+                  <textarea rows="2" value={estimateForm.note} onChange={(event) => setEstimateForm((current) => ({ ...current, note: event.target.value }))} placeholder="What the amount covers" />
+                </label>
+                <div className="form-actions">
+                  <button className="submit" type="submit" disabled={estimateStatus.state === "loading"}>{estimateEditId ? "Update period estimate" : "Save diesel spending"}</button>
+                  {estimatePreview && <button type="button" className="ghost" onClick={() => setEstimateForm((current) => ({ ...current, paid_chf: String(estimatePreview.suggestedCHF) }))}>Use suggested CHF</button>}
+                  {estimateEditId && <button type="button" className="ghost" onClick={() => { setEstimateEditId(""); setEstimateForm(initialEstimateForm()); setEstimateStatus({ state: "idle", message: "" }); }}>Cancel edit</button>}
+                </div>
+              </form>
+              {estimateStatus.state !== "idle" && <div className={`status ${estimateStatus.state}`}>{estimateStatus.message}</div>}
+            </section>}
 
             <section className="card table-card">
               <header>
@@ -2759,7 +3002,7 @@ export default function App() {
                   <article className="summary-card compact-summary-card" key={person.person}>
                     <p className="summary-label">{person.person}</p>
                     <p className="summary-value">CHF {person.paidCHF.toFixed(2)}</p>
-                    <p className="summary-hint">{person.liters.toFixed(2)} L · {person.fills} fill{person.fills === 1 ? "" : "s"}</p>
+                    <p className="summary-hint">{`${person.liters.toFixed(2)} L${person.estimatedEntries ? " (includes estimates)" : ""} · ${person.fills} ${person.fills === 1 ? "entry" : "entries"}`}</p>
                   </article>
                 ))}
               </div>
@@ -2768,7 +3011,7 @@ export default function App() {
                 <div className="status error">{gasTableState.message}</div>
               ) : (
                 <div className="table-wrap">
-                  <table>
+                  <table className="fuel-history-table">
                     <thead>
                       <tr>
                         <th>Date/time (Zurich)</th>
@@ -2793,18 +3036,25 @@ export default function App() {
                       ) : (
                         sortedGasEntries.map((entry) => {
                           const interval = fuelIntervalsByEntryId.get(entry.id);
-                          const hasMissingOdometer = !entry.missed && entry.odometer_km === null;
+                          const hasMissingOdometer = !entry.missed && !entry.estimated && entry.odometer_km === null;
+                          const modeledEstimate = entry.estimated ? modeledFuelIntervalForEstimate(entry, gasEntries) : null;
                           return (
                             <tr key={entry.id} className={interval?.suspicious || hasMissingOdometer ? "fuel-row-warning" : ""}>
-                              <td>{formatSwissDateTime(entry.timestamp)}</td>
-                              <td>{entry.user_name}</td>
-                              <td>{entry.missed ? "Forgotten fill" : entry.partial ? "Partial tank" : "Full tank"}</td>
-                              <td>{entry.missed ? "—" : entry.liters.toFixed(2)}</td>
-                              <td>{entry.missed ? "—" : entry.cost_chf.toFixed(2)}</td>
-                              <td>{entry.odometer_km === null ? "—" : entry.odometer_km.toFixed(1)}</td>
-                              <td>{entry.missed ? "—" : (entry.cost_chf / entry.liters).toFixed(2)}</td>
-                              <td>
-                                {hasMissingOdometer ? (
+                              <td data-label="Date/time (Zurich)">{formatSwissDateTime(entry.timestamp)}</td>
+                              <td data-label="User">{entry.user_name}</td>
+                              <td className="fuel-type-cell" data-label="Type">{entry.estimated ? `Period estimate ${entry.period_start || ""}–${entry.period_end || ""}` : entry.missed ? "Forgotten fill" : entry.partial ? "Partial tank" : "Full tank"}</td>
+                              <td data-label="Liters">{entry.missed ? "—" : entry.estimated ? `~${entry.liters.toFixed(2)}` : entry.liters.toFixed(2)}</td>
+                              <td data-label="CHF">{entry.missed ? "—" : entry.cost_chf.toFixed(2)}</td>
+                              <td data-label="Odometer">{entry.odometer_km === null ? "—" : entry.odometer_km.toFixed(1)}</td>
+                              <td data-label="CHF/L">{entry.missed ? "—" : entry.estimated ? `~${entry.price_chf_per_liter?.toFixed(2) || (entry.cost_chf / entry.liters).toFixed(2)}` : (entry.cost_chf / entry.liters).toFixed(2)}</td>
+                              <td className="fuel-efficiency-cell" data-label="Efficiency">
+                                {entry.estimated ? (
+                                  <span>
+                                    {modeledEstimate
+                                      ? `~${modeledEstimate.litersPer100Km.toFixed(2)} L/100 km incl. recorded fills · ~${(entry.liters / entry.distance_km * 100).toFixed(2)} from missed fills`
+                                      : `~${(entry.liters / entry.distance_km * 100).toFixed(2)} additional L/100 km from missed fills`}
+                                  </span>
+                                ) : hasMissingOdometer ? (
                                   <span className="fuel-warning">! No odometer · calculation skipped</span>
                                 ) : interval?.suspicious ? (
                                   <span className="fuel-warning">
@@ -2819,8 +3069,19 @@ export default function App() {
                                   fuelEfficiencyStatus(entry)
                                 )}
                               </td>
-                              <td className="note-cell">{entry.note || "—"}</td>
-                              <td>
+                              <td className={`note-cell ${entry.note ? "" : "fuel-note-empty"}`} data-label="Note">
+                                {entry.note ? (
+                                  <details className="fuel-note-details">
+                                    <summary>
+                                      <span className="fuel-note-preview" data-no-translate="" aria-hidden="true">{entry.note}</span>
+                                      <span className="fuel-note-open-label">Show full note</span>
+                                      <span className="fuel-note-close-label">Hide note</span>
+                                    </summary>
+                                    <div className="fuel-note-full" data-no-translate="">{entry.note}</div>
+                                  </details>
+                                ) : "—"}
+                              </td>
+                              <td data-label="Actions">
                                 <div className="row-actions">
                                   <button
                                     type="button"
@@ -2828,13 +3089,6 @@ export default function App() {
                                     onClick={() => handleEditGas(entry)}
                                   >
                                     Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="table-btn danger"
-                                    onClick={() => handleDeleteGas(entry.id)}
-                                  >
-                                    Delete
                                   </button>
                                 </div>
                               </td>
@@ -2868,6 +3122,7 @@ export default function App() {
               </header>
 
               <form className="form" onSubmit={handleCostSubmit}>
+                {costForm.source_id && <div className="workspace-note"><strong>Beleg für einen Service</strong><p>Nach dem Speichern wird dieser Kostenbeleg automatisch mit dem Service verknüpft.</p><button type="button" className="table-btn" onClick={() => setCostForm((previous) => ({ ...previous, source_id: "" }))}>Verknüpfung aufheben</button></div>}
                 <label className="field">
                   <span>Date</span>
                   <input type="date" name="date" value={costForm.date} onChange={handleCostFormChange} required />
@@ -3159,7 +3414,7 @@ export default function App() {
                         <tr key={entry.id}>
                           <td>{formatSwissDate(entry.date)}</td>
                           <td>{entry.type}</td>
-                          <td>{entry.description}</td>
+                          <td data-no-translate="">{entry.description}</td>
                           <td>{categoryLabelMap[entry.category] || entry.category}</td>
                           <td>
                             {(accountingBucketLabelMap[entry.bucket] || entry.bucket) ?? "—"}
@@ -3231,6 +3486,15 @@ export default function App() {
               </div>
             </section>
           </div>
+        )}
+
+        {activeView === "forecast" && (
+          <CostForecastPanel
+            costEntries={costState.entries}
+            fuelEntries={gasEntries}
+            costSyncStatus={costSyncStatus}
+            fuelSyncStatus={gasTableState}
+          />
         )}
 
         {activeView === "work" && (
@@ -3364,7 +3628,7 @@ export default function App() {
                           <td>{workMonthLabel(entry.month)}</td>
                           <td>{entry.person}</td>
                           <td>{Number(entry.days || 0).toFixed(1)}</td>
-                          <td className="notes-cell">{entry.work_notes}</td>
+                          <td className="notes-cell" data-no-translate="">{entry.work_notes}</td>
                           <td>{formatSwissTimestampDate(entry.updated_at)}</td>
                           <td>
                             <button type="button" className="table-btn danger" onClick={() => handleDeleteWorkEntry(entry.id)}>
@@ -3423,8 +3687,7 @@ export default function App() {
 
             {fuelEntriesWithoutOdometer.length > 0 && (
               <div className="status loading">
-                {fuelEntriesWithoutOdometer.length} saved receipt{fuelEntriesWithoutOdometer.length === 1 ? " has" : "s have"}
-                {" "}no odometer. Liters and cost are kept, and the affected efficiency calculation is automatically skipped.
+                {`${fuelEntriesWithoutOdometer.length} saved receipt${fuelEntriesWithoutOdometer.length === 1 ? " has" : "s have"} no odometer. Liters and cost are kept, and the affected efficiency calculation is automatically skipped.`}
               </div>
             )}
 
@@ -3490,7 +3753,7 @@ export default function App() {
                           <td>{item.odometer_km === null ? "—" : item.odometer_km.toFixed(1)}</td>
                           <td>{item.skipped_from_odometer_km === null ? "—" : item.skipped_from_odometer_km.toFixed(1)}</td>
                           <td>{item.resumes_to_odometer_km === null ? "Awaiting next fill" : item.resumes_to_odometer_km.toFixed(1)}</td>
-                          <td className="note-cell">{item.note || "—"}</td>
+                          <td className="note-cell" data-no-translate="">{item.note || "—"}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -3559,6 +3822,7 @@ export default function App() {
             trips={trips}
             fuelEntries={gasEntries}
             people={workPeople}
+            onNavigate={setActiveView}
           />
         )}
 
@@ -3572,7 +3836,7 @@ export default function App() {
             people={workPeople}
           />
         )}
-      </main>
+      </main>}
     </div>
   );
 }

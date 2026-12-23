@@ -1,14 +1,14 @@
 export const buildKmModeOptions = (hasOpenTrip) => {
   if (hasOpenTrip) {
     return [
-      { id: "end", label: "End open drive", description: "Close the currently open drive with end KM." },
-      { id: "both", label: "Start + end now", description: "Log a completed drive in one step." },
+      { id: "end", label: "End open drive", description: "Enter the current odometer to finish the drive already started." },
+      { id: "both", label: "Log a completed drive", description: "Enter the odometer before and after your drive." },
     ];
   }
 
   return [
-    { id: "start", label: "Start new drive", description: "Open a drive with start KM only." },
-    { id: "both", label: "Start + end now", description: "Log a completed drive in one step." },
+    { id: "start", label: "Start new drive", description: "Enter the odometer before leaving. Add the end reading after your drive." },
+    { id: "both", label: "Log a completed drive", description: "Enter the odometer before and after your drive." },
   ];
 };
 

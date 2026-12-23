@@ -26,10 +26,13 @@ import (
 )
 
 type tripRequest struct {
-	UserName string   `json:"user_name"`
-	StartKM  *float64 `json:"start_km,omitempty"`
-	EndKM    *float64 `json:"end_km,omitempty"`
-	Date     string   `json:"date,omitempty"`
+	RentalNote       string   `json:"rental_note,omitempty"`
+	RentalAmountCHF  *float64 `json:"rental_amount_chf,omitempty"`
+	RentalReceivedBy string   `json:"rental_received_by,omitempty"`
+	UserName         string   `json:"user_name"`
+	StartKM          *float64 `json:"start_km,omitempty"`
+	EndKM            *float64 `json:"end_km,omitempty"`
+	Date             string   `json:"date,omitempty"`
 }
 
 type tripResponse struct {
@@ -59,63 +62,90 @@ type personContext struct {
 }
 
 type tripRecord struct {
-	ID          string  `json:"id"`
-	Timestamp   string  `json:"timestamp"`
-	UserName    string  `json:"user_name"`
-	StartKM     float64 `json:"start_km"`
-	EndKM       float64 `json:"end_km"`
-	DeltaKM     float64 `json:"delta_km"`
-	TripCostCHF float64 `json:"trip_cost_chf"`
-	EventType   string  `json:"event_type"`
+	RentalNote       string   `json:"rental_note,omitempty"`
+	RentalAmountCHF  *float64 `json:"rental_amount_chf,omitempty"`
+	RentalReceivedBy string   `json:"rental_received_by,omitempty"`
+	ID               string   `json:"id"`
+	Timestamp        string   `json:"timestamp"`
+	UserName         string   `json:"user_name"`
+	StartKM          float64  `json:"start_km"`
+	EndKM            float64  `json:"end_km"`
+	DeltaKM          float64  `json:"delta_km"`
+	TripCostCHF      float64  `json:"trip_cost_chf"`
+	EventType        string   `json:"event_type"`
 }
 
 type fuelRequest struct {
-	UserName    string   `json:"user_name"`
-	OdometerKM  *float64 `json:"odometer_km,omitempty"`
-	Liters      float64  `json:"liters"`
-	FuelCostCHF float64  `json:"fuel_cost_chf"`
-	Missed      bool     `json:"missed"`
-	Partial     bool     `json:"partial"`
-	Date        string   `json:"date,omitempty"`
-	Note        string   `json:"note"`
+	UserName         string   `json:"user_name"`
+	OdometerKM       *float64 `json:"odometer_km,omitempty"`
+	Liters           float64  `json:"liters"`
+	FuelCostCHF      float64  `json:"fuel_cost_chf"`
+	Missed           bool     `json:"missed"`
+	Partial          bool     `json:"partial"`
+	Estimated        bool     `json:"estimated"`
+	PeriodStart      string   `json:"period_start,omitempty"`
+	PeriodEnd        string   `json:"period_end,omitempty"`
+	DistanceKM       float64  `json:"distance_km,omitempty"`
+	PriceCHFPerLiter float64  `json:"price_chf_per_liter,omitempty"`
+	LitersPer100KM   float64  `json:"liters_per_100km,omitempty"`
+	Date             string   `json:"date,omitempty"`
+	Note             string   `json:"note"`
 }
 
 type fuelRecord struct {
-	ID          string  `json:"id"`
-	Timestamp   string  `json:"timestamp"`
-	UserName    string  `json:"user_name"`
-	OdometerKM  float64 `json:"odometer_km,omitempty"`
-	Liters      float64 `json:"liters"`
-	FuelCostCHF float64 `json:"fuel_cost_chf"`
-	Missed      bool    `json:"missed"`
-	Partial     bool    `json:"partial"`
-	Note        string  `json:"note,omitempty"`
-	EventType   string  `json:"event_type"`
+	ID               string  `json:"id"`
+	Timestamp        string  `json:"timestamp"`
+	UserName         string  `json:"user_name"`
+	OdometerKM       float64 `json:"odometer_km,omitempty"`
+	Liters           float64 `json:"liters"`
+	FuelCostCHF      float64 `json:"fuel_cost_chf"`
+	Missed           bool    `json:"missed"`
+	Partial          bool    `json:"partial"`
+	Estimated        bool    `json:"estimated"`
+	PeriodStart      string  `json:"period_start,omitempty"`
+	PeriodEnd        string  `json:"period_end,omitempty"`
+	DistanceKM       float64 `json:"distance_km,omitempty"`
+	PriceCHFPerLiter float64 `json:"price_chf_per_liter,omitempty"`
+	LitersPer100KM   float64 `json:"liters_per_100km,omitempty"`
+	Note             string  `json:"note,omitempty"`
+	EventType        string  `json:"event_type"`
 }
 
 type eventRecord struct {
-	ID          string   `json:"id"`
-	Timestamp   string   `json:"timestamp"`
-	UserName    string   `json:"user_name"`
-	EventType   string   `json:"event_type"`
-	StartKM     *float64 `json:"start_km,omitempty"`
-	EndKM       *float64 `json:"end_km,omitempty"`
-	DeltaKM     *float64 `json:"delta_km,omitempty"`
-	TripCostCHF *float64 `json:"trip_cost_chf,omitempty"`
-	OdometerKM  *float64 `json:"odometer_km,omitempty"`
-	Liters      *float64 `json:"liters,omitempty"`
-	FuelCostCHF *float64 `json:"fuel_cost_chf,omitempty"`
-	Note        string   `json:"note,omitempty"`
+	RentalNote       string   `json:"rental_note,omitempty"`
+	RentalAmountCHF  *float64 `json:"rental_amount_chf,omitempty"`
+	RentalReceivedBy string   `json:"rental_received_by,omitempty"`
+	ID               string   `json:"id"`
+	Timestamp        string   `json:"timestamp"`
+	UserName         string   `json:"user_name"`
+	EventType        string   `json:"event_type"`
+	StartKM          *float64 `json:"start_km,omitempty"`
+	EndKM            *float64 `json:"end_km,omitempty"`
+	DeltaKM          *float64 `json:"delta_km,omitempty"`
+	TripCostCHF      *float64 `json:"trip_cost_chf,omitempty"`
+	OdometerKM       *float64 `json:"odometer_km,omitempty"`
+	Liters           *float64 `json:"liters,omitempty"`
+	FuelCostCHF      *float64 `json:"fuel_cost_chf,omitempty"`
+	PeriodStart      string   `json:"period_start,omitempty"`
+	PeriodEnd        string   `json:"period_end,omitempty"`
+	DistanceKM       *float64 `json:"distance_km,omitempty"`
+	PriceCHFPerLiter *float64 `json:"price_chf_per_liter,omitempty"`
+	LitersPer100KM   *float64 `json:"liters_per_100km,omitempty"`
+	Note             string   `json:"note,omitempty"`
 }
 
 type bookingRequest struct {
 	StartDate           string   `json:"start_date"`
 	EndDate             string   `json:"end_date"`
+	StartTime           string   `json:"start_time,omitempty"`
+	EndTime             string   `json:"end_time,omitempty"`
 	Status              string   `json:"status"`
 	GuestName           *string  `json:"guest_name,omitempty"`
 	Notes               *string  `json:"notes,omitempty"`
 	DayKM               *float64 `json:"day_km,omitempty"`
+	IncludedKMPerDay    *float64 `json:"included_km_per_day,omitempty"`
 	NightlyRate         *float64 `json:"nightly_rate,omitempty"`
+	PricingPolicy       string   `json:"pricing_policy,omitempty"`
 	CleaningFee         *float64 `json:"cleaning_fee,omitempty"`
 	CleaningFeeIncluded *bool    `json:"cleaning_fee_included,omitempty"`
 	KMRate              *float64 `json:"km_rate,omitempty"`
@@ -128,11 +158,16 @@ type bookingRecord struct {
 	ID                  string  `json:"id"`
 	StartDate           string  `json:"start_date"`
 	EndDate             string  `json:"end_date"`
+	StartTime           string  `json:"start_time,omitempty"`
+	EndTime             string  `json:"end_time,omitempty"`
 	Status              string  `json:"status"`
 	GuestName           string  `json:"guest_name,omitempty"`
 	Notes               string  `json:"notes,omitempty"`
 	DayKM               float64 `json:"day_km"`
+	KMPending           bool    `json:"km_pending,omitempty"`
+	IncludedKMPerDay    float64 `json:"included_km_per_day"`
 	NightlyRate         float64 `json:"nightly_rate"`
+	PricingPolicy       string  `json:"pricing_policy"`
 	CleaningFee         float64 `json:"cleaning_fee"`
 	CleaningFeeIncluded bool    `json:"cleaning_fee_included"`
 	KMRate              float64 `json:"km_rate"`
@@ -149,6 +184,8 @@ type bookingAvailabilityRecord struct {
 	ID        string `json:"id"`
 	StartDate string `json:"start_date"`
 	EndDate   string `json:"end_date"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
 	Status    string `json:"status"`
 }
 
@@ -209,6 +246,7 @@ type backupTableExport struct {
 }
 
 type backupExportPayload struct {
+	Maintenance             maintenanceState               `json:"maintenance"`
 	SchemaVersion           string                         `json:"schema_version"`
 	GeneratedAt             string                         `json:"generated_at"`
 	Tables                  map[string]backupTableExport   `json:"tables"`
@@ -224,6 +262,7 @@ type backupExportPayload struct {
 }
 
 type handler struct {
+	diesel           dieselPriceCache
 	tableName        string
 	bookingTableName string
 	workTableName    string
@@ -332,6 +371,9 @@ func (h *handler) handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 			return h.handleCreateMonthlyClose(ctx, request)
 		}
 	case http.MethodGet:
+		if path == "/maintenance" {
+			return h.handleGetMaintenance(ctx)
+		}
 		if path == "/trips" {
 			return h.handleListTrips(ctx)
 		}
@@ -346,6 +388,9 @@ func (h *handler) handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 		}
 		if path == "/bookings" {
 			return h.handleListBookings(ctx, request)
+		}
+		if path == "/bookings/diesel-price" {
+			return h.handleDieselPrice(ctx)
 		}
 		if path == "/work" {
 			return h.handleGetWork(ctx)
@@ -369,6 +414,9 @@ func (h *handler) handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 			return h.handleGetBooking(ctx, strings.TrimPrefix(path, "/bookings/"))
 		}
 	case http.MethodPut:
+		if path == "/maintenance" {
+			return h.handlePutMaintenance(ctx, request)
+		}
 		if strings.HasPrefix(path, "/trip/") {
 			return h.handleUpdateTrip(ctx, request, strings.TrimPrefix(path, "/trip/"))
 		}
@@ -502,6 +550,7 @@ func (h *handler) handleCreateTrip(ctx context.Context, request events.APIGatewa
 			"event_type":     &types.AttributeValueMemberS{Value: "trip_manual_open"},
 			"ledger_comment": &types.AttributeValueMemberS{Value: "Trip start logged. Add end odometer later to close."},
 		}
+		putRentalPayment(item, payload)
 		if _, err := h.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: &h.tableName, Item: item}); err != nil {
 			log.Printf("put open trip failed: %v", err)
 			return h.respondError(http.StatusInternalServerError, "failed to store trip"), nil
@@ -527,6 +576,9 @@ func (h *handler) handleCreateTrip(ctx context.Context, request events.APIGatewa
 	if payload.StartKM == nil && payload.EndKM != nil {
 		if openTrip == nil {
 			return h.respondError(http.StatusBadRequest, "no open trip found; submit start_km first"), nil
+		}
+		if payload.RentalNote == "" && isRental(openTrip.UserName) && isRental(userName) {
+			payload.RentalNote = openTrip.RentalNote
 		}
 		startKM = openTrip.StartKM
 		if strings.TrimSpace(userName) == "" {
@@ -569,6 +621,7 @@ func (h *handler) handleCreateTrip(ctx context.Context, request events.APIGatewa
 		"event_type":     &types.AttributeValueMemberS{Value: "trip_manual"},
 		"ledger_comment": &types.AttributeValueMemberS{Value: "Append-only MVP entry. Corrections are new events."},
 	}
+	putRentalPayment(item, payload)
 	if _, err := h.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: &h.tableName, Item: item}); err != nil {
 		log.Printf("put item failed: %v", err)
 		return h.respondError(http.StatusInternalServerError, "failed to store trip"), nil
@@ -606,6 +659,9 @@ func (h *handler) handleGetOpenTrip(ctx context.Context) (events.APIGatewayV2HTT
 }
 
 func fuelEventType(payload fuelRequest) string {
+	if payload.Estimated {
+		return "fuel_estimated"
+	}
 	if payload.Missed {
 		return "fuel_missed"
 	}
@@ -616,6 +672,9 @@ func fuelEventType(payload fuelRequest) string {
 }
 
 func fuelLedgerComment(payload fuelRequest) string {
+	if payload.Estimated {
+		return "Diesel spent over a period; liters estimated from entered CHF and CHF/L. Excluded from measured efficiency."
+	}
 	if payload.Missed {
 		return "Missed diesel fill marker. Unknown liters/cost are omitted so efficiency reports can skip the affected interval."
 	}
@@ -636,6 +695,17 @@ func addFuelOdometerAttribute(item map[string]types.AttributeValue, odometerKM *
 	if odometerKM != nil {
 		item["odometer_km"] = &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", *odometerKM)}
 	}
+}
+
+func addFuelEstimateAttributes(item map[string]types.AttributeValue, payload fuelRequest) {
+	if !payload.Estimated {
+		return
+	}
+	item["period_start"] = &types.AttributeValueMemberS{Value: payload.PeriodStart}
+	item["period_end"] = &types.AttributeValueMemberS{Value: payload.PeriodEnd}
+	item["distance_km"] = &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", payload.DistanceKM)}
+	item["price_chf_per_liter"] = &types.AttributeValueMemberN{Value: fmt.Sprintf("%.4f", payload.PriceCHFPerLiter)}
+	item["liters_per_100km"] = &types.AttributeValueMemberN{Value: fmt.Sprintf("%.4f", payload.LitersPer100KM)}
 }
 
 func (h *handler) handleCreateFuel(ctx context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
@@ -667,6 +737,7 @@ func (h *handler) handleCreateFuel(ctx context.Context, request events.APIGatewa
 	}
 	addFuelOdometerAttribute(item, payload.OdometerKM)
 	addFuelNoteAttribute(item, payload.Note)
+	addFuelEstimateAttributes(item, payload)
 
 	_, err = h.db.PutItem(ctx, &dynamodb.PutItemInput{
 		TableName: &h.tableName,
@@ -801,6 +872,7 @@ func (h *handler) handleUpdateTrip(ctx context.Context, request events.APIGatewa
 		"ledger_comment": &types.AttributeValueMemberS{Value: "Entry updated to resolve odometer mistakes."},
 	}
 
+	putRentalPayment(item, payload)
 	_, err = h.db.PutItem(ctx, &dynamodb.PutItemInput{
 		TableName: &h.tableName,
 		Item:      item,
@@ -892,6 +964,8 @@ func (h *handler) handleUpdateFuel(ctx context.Context, request events.APIGatewa
 	eventType := fuelEventType(payload)
 	if payload.Partial {
 		eventType = "fuel_partial_updated"
+	} else if payload.Estimated {
+		eventType = "fuel_estimated_updated"
 	} else if !payload.Missed {
 		eventType = "fuel_manual_updated"
 	}
@@ -908,6 +982,7 @@ func (h *handler) handleUpdateFuel(ctx context.Context, request events.APIGatewa
 	}
 	addFuelOdometerAttribute(item, payload.OdometerKM)
 	addFuelNoteAttribute(item, payload.Note)
+	addFuelEstimateAttributes(item, payload)
 
 	_, err = h.db.PutItem(ctx, &dynamodb.PutItemInput{
 		TableName: &h.tableName,
@@ -1066,6 +1141,13 @@ func (h *handler) handleUpdateBooking(ctx context.Context, request events.APIGat
 	var payload bookingRequest
 	if err := json.Unmarshal([]byte(request.Body), &payload); err != nil {
 		return h.respondError(http.StatusBadRequest, "invalid json payload"), nil
+	}
+	if payload.PricingPolicy == "" && payload.NightlyRate == nil {
+		payload.PricingPolicy = existing.PricingPolicy
+		if existing.PricingPolicy != "seasonal_v1" {
+			rate := existing.NightlyRate
+			payload.NightlyRate = &rate
+		}
 	}
 
 	normalized, err := normalizeAndValidateBooking(payload)
@@ -1283,7 +1365,12 @@ func (h *handler) handleExportBackup(ctx context.Context) (events.APIGatewayV2HT
 		return h.respondError(http.StatusInternalServerError, "failed to export backup"), nil
 	}
 
+	maintenance, err := h.getMaintenanceState(ctx)
+	if err != nil {
+		return h.respondError(http.StatusInternalServerError, "failed to export maintenance"), nil
+	}
 	return h.respond(http.StatusOK, backupExportPayload{
+		Maintenance:             maintenance,
 		SchemaVersion:           "2026-06-05",
 		GeneratedAt:             time.Now().UTC().Format(time.RFC3339),
 		Tables:                  tables,
@@ -1658,21 +1745,45 @@ func parseEventRecord(item map[string]types.AttributeValue) (eventRecord, error)
 	if err != nil {
 		return eventRecord{}, err
 	}
+	distanceKM, err := getNumberOptional("distance_km")
+	if err != nil {
+		return eventRecord{}, err
+	}
+	priceCHFPerLiter, err := getNumberOptional("price_chf_per_liter")
+	if err != nil {
+		return eventRecord{}, err
+	}
+	litersPer100KM, err := getNumberOptional("liters_per_100km")
+	if err != nil {
+		return eventRecord{}, err
+	}
+	rentalAmount, err := getNumberOptional("rental_amount_chf")
+	if err != nil {
+		return eventRecord{}, err
+	}
 	note := getStringOptional("note")
 
 	return eventRecord{
-		ID:          id,
-		Timestamp:   timestamp,
-		UserName:    userName,
-		StartKM:     startKM,
-		EndKM:       endKM,
-		DeltaKM:     deltaKM,
-		TripCostCHF: tripCost,
-		OdometerKM:  odometerKM,
-		Liters:      liters,
-		FuelCostCHF: fuelCost,
-		Note:        note,
-		EventType:   eventType,
+		ID:               id,
+		Timestamp:        timestamp,
+		UserName:         userName,
+		StartKM:          startKM,
+		EndKM:            endKM,
+		DeltaKM:          deltaKM,
+		TripCostCHF:      tripCost,
+		RentalNote:       getStringOptional("rental_note"),
+		RentalAmountCHF:  rentalAmount,
+		RentalReceivedBy: getStringOptional("rental_received_by"),
+		OdometerKM:       odometerKM,
+		Liters:           liters,
+		FuelCostCHF:      fuelCost,
+		PeriodStart:      getStringOptional("period_start"),
+		PeriodEnd:        getStringOptional("period_end"),
+		DistanceKM:       distanceKM,
+		PriceCHFPerLiter: priceCHFPerLiter,
+		LitersPer100KM:   litersPer100KM,
+		Note:             note,
+		EventType:        eventType,
 	}, nil
 }
 
@@ -1741,6 +1852,17 @@ func parseBookingRecord(item map[string]types.AttributeValue) (bookingRecord, er
 	if err != nil {
 		return bookingRecord{}, err
 	}
+	includedKMPerDay := 0.0 // Existing bookings retain their original all-km pricing.
+	if raw, ok := item["included_km_per_day"]; ok {
+		value, ok := raw.(*types.AttributeValueMemberN)
+		if !ok {
+			return bookingRecord{}, errors.New("included_km_per_day present but not number")
+		}
+		includedKMPerDay, err = strconv.ParseFloat(value.Value, 64)
+		if err != nil {
+			return bookingRecord{}, fmt.Errorf("parse included_km_per_day: %w", err)
+		}
+	}
 	nightlyRate, err := getNumberRequired("nightly_rate")
 	if err != nil {
 		return bookingRecord{}, err
@@ -1766,16 +1888,25 @@ func parseBookingRecord(item map[string]types.AttributeValue) (bookingRecord, er
 	if paymentStatus == "" {
 		paymentStatus = "unpaid"
 	}
+	pricingPolicy := getStringOptional("pricing_policy")
+	if pricingPolicy == "" {
+		pricingPolicy = "fixed"
+	}
 
 	return bookingRecord{
 		ID:                  id,
 		StartDate:           startDate,
 		EndDate:             endDate,
+		StartTime:           getStringOptional("start_time"),
+		EndTime:             getStringOptional("end_time"),
+		KMPending:           getBoolOptional("km_pending", false),
 		Status:              status,
 		GuestName:           getStringOptional("guest_name"),
 		Notes:               getStringOptional("notes"),
 		DayKM:               dayKM,
+		IncludedKMPerDay:    includedKMPerDay,
 		NightlyRate:         nightlyRate,
+		PricingPolicy:       pricingPolicy,
 		CleaningFee:         cleaningFee,
 		CleaningFeeIncluded: getBoolOptional("cleaning_fee_included", cleaningFee > 0),
 		KMRate:              kmRate,
@@ -1805,6 +1936,13 @@ func (h *handler) getBookingByID(ctx context.Context, id string) (bookingRecord,
 	return parseBookingRecord(result.Item)
 }
 
+const dayPricingPolicy = "day_v1"
+
+func validBookingTime(value string) bool {
+	_, err := time.Parse("15:04", value)
+	return len(value) == 5 && err == nil
+}
+
 func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) {
 	startDate, err := parseDate(payload.StartDate)
 	if err != nil {
@@ -1814,7 +1952,14 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 	if err != nil {
 		return bookingRecord{}, errors.New("end_date must be in YYYY-MM-DD format")
 	}
-	if !startDate.Before(endDate) {
+	pricingPolicy := strings.TrimSpace(payload.PricingPolicy)
+	if pricingPolicy == dayPricingPolicy {
+		if !startDate.Equal(endDate) || !validBookingTime(payload.StartTime) || !validBookingTime(payload.EndTime) || payload.StartTime >= payload.EndTime {
+			return bookingRecord{}, errors.New("day rentals require a single date and increasing start_time and end_time in HH:MM format")
+		}
+	} else if payload.StartTime != "" || payload.EndTime != "" {
+		return bookingRecord{}, errors.New("start_time and end_time are only valid for day rentals")
+	} else if !startDate.Before(endDate) {
 		return bookingRecord{}, errors.New("end_date must be greater than start_date")
 	}
 
@@ -1827,6 +1972,17 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 	}
 
 	dayKM := valueOrDefault(payload.DayKM, 0)
+	includedKMPerDay := valueOrDefault(payload.IncludedKMPerDay, 200)
+	if pricingPolicy == "" {
+		if payload.NightlyRate == nil {
+			pricingPolicy = "seasonal_v1"
+		} else {
+			pricingPolicy = "fixed"
+		}
+	}
+	if pricingPolicy != "seasonal_v1" && pricingPolicy != "fixed" && pricingPolicy != dayPricingPolicy {
+		return bookingRecord{}, errors.New("pricing_policy must be seasonal_v1, fixed, or day_v1")
+	}
 	nightlyRate := valueOrDefault(payload.NightlyRate, 100)
 	cleaningFeeIncluded := true
 	if payload.CleaningFeeIncluded != nil {
@@ -1843,9 +1999,16 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 		}
 	}
 	kmRate := valueOrDefault(payload.KMRate, 0.50)
+	if pricingPolicy == dayPricingPolicy {
+		if status != "booked" {
+			return bookingRecord{}, errors.New("day rentals must have booked status")
+		}
+		nightlyRate, cleaningFee, includedKMPerDay, kmRate = 0, 0, 0, 0.60
+		cleaningFeeIncluded = false
+	}
 
-	if dayKM < 0 || nightlyRate < 0 || cleaningFee < 0 || kmRate < 0 {
-		return bookingRecord{}, errors.New("day_km, nightly_rate, cleaning_fee, and km_rate must be non-negative")
+	if dayKM < 0 || includedKMPerDay < 0 || nightlyRate < 0 || cleaningFee < 0 || kmRate < 0 {
+		return bookingRecord{}, errors.New("day_km, included_km_per_day, nightly_rate, cleaning_fee, and km_rate must be non-negative")
 	}
 
 	paymentStatus := strings.TrimSpace(payload.PaymentStatus)
@@ -1863,16 +2026,29 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 	}
 
 	nights := int(endDate.Sub(startDate).Hours() / 24)
-	estimate := calculateBookingEstimate(nights, nightlyRate, cleaningFee, dayKM, kmRate)
+	if pricingPolicy == "seasonal_v1" {
+		nightlyRate = calculateSeasonalNightlyCost(startDate, endDate) / float64(nights)
+	}
+	var estimate float64
+	if pricingPolicy == dayPricingPolicy {
+		estimate = roundMoney(10 + dayKM*kmRate)
+	} else {
+		estimate = calculateBookingEstimate(nights, nightlyRate, cleaningFee, dayKM, kmRate, includedKMPerDay)
+	}
 
 	return bookingRecord{
 		StartDate:           startDate.Format("2006-01-02"),
 		EndDate:             endDate.Format("2006-01-02"),
+		StartTime:           payload.StartTime,
+		EndTime:             payload.EndTime,
+		KMPending:           payload.DayKM == nil && kmRate > 0 && status == "booked",
 		Status:              status,
 		GuestName:           safeString(payload.GuestName),
 		Notes:               safeString(payload.Notes),
 		DayKM:               dayKM,
+		IncludedKMPerDay:    includedKMPerDay,
 		NightlyRate:         nightlyRate,
+		PricingPolicy:       pricingPolicy,
 		CleaningFee:         cleaningFee,
 		CleaningFeeIncluded: cleaningFeeIncluded,
 		KMRate:              kmRate,
@@ -1884,24 +2060,48 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 	}, nil
 }
 
-func calculateBookingEstimate(nights int, nightlyRate, cleaningFee, dayKM, kmRate float64) float64 {
-	total := (float64(nights) * nightlyRate) + cleaningFee + (dayKM * kmRate)
+func calculateSeasonalNightlyCost(startDate, endDate time.Time) float64 {
+	total := 0.0
+	for date := startDate; date.Before(endDate); date = date.AddDate(0, 0, 1) {
+		if date.Month() >= time.November || date.Month() <= time.March {
+			total += 75
+		} else {
+			total += 100
+		}
+	}
+	return total
+}
+
+func calculateBookingEstimate(nights int, nightlyRate, cleaningFee, dayKM, kmRate, includedKMPerDay float64) float64 {
+	extraKM := math.Max(0, dayKM-float64(nights)*includedKMPerDay)
+	total := (float64(nights) * nightlyRate) + cleaningFee + (extraKM * kmRate)
 	return roundMoney(total)
 }
 
 func validateBookingOverlap(candidate bookingRecord, bookings []bookingRecord, currentID string) error {
-	if candidate.Status != "booked" {
+	if candidate.Status != "booked" && candidate.Status != "blocked" {
 		return nil
 	}
+	start := bookingBoundary(candidate.StartDate, candidate.StartTime)
+	end := bookingBoundary(candidate.EndDate, candidate.EndTime)
 	for _, booking := range bookings {
-		if booking.ID == currentID || booking.Status != "booked" {
+		if (currentID != "" && booking.ID == currentID) || (booking.Status != "booked" && booking.Status != "blocked") {
 			continue
 		}
-		if rangesOverlap(candidate.StartDate, candidate.EndDate, booking.StartDate, booking.EndDate) {
-			return fmt.Errorf("booking overlaps existing booking %s (%s to %s)", booking.ID, booking.StartDate, booking.EndDate)
+		if rangesOverlap(start, end, bookingBoundary(booking.StartDate, booking.StartTime), bookingBoundary(booking.EndDate, booking.EndTime)) {
+			return errors.New("This time is already booked or blocked.")
 		}
 	}
 	return nil
+}
+
+// ISO dates and local HH:MM sort chronologically. Date-only bookings end at
+// the start of the return date, preserving the existing exclusive checkout.
+func bookingBoundary(date, clock string) string {
+	if clock == "" {
+		clock = "00:00"
+	}
+	return date + "T" + clock
 }
 
 func rangesOverlap(startA, endA, startB, endB string) bool {
@@ -1913,6 +2113,8 @@ func bookingAvailabilityFromRecord(booking bookingRecord) bookingAvailabilityRec
 		ID:        booking.ID,
 		StartDate: booking.StartDate,
 		EndDate:   booking.EndDate,
+		StartTime: booking.StartTime,
+		EndTime:   booking.EndTime,
 		Status:    booking.Status,
 	}
 }
@@ -1940,6 +2142,9 @@ func bookingOverlapsRange(booking bookingRecord, fromDate, toDate *time.Time) bo
 		rangeEnd = *toDate
 	}
 
+	if booking.StartTime != "" {
+		return !start.Before(rangeStart) && start.Before(rangeEnd)
+	}
 	return start.Before(rangeEnd) && rangeStart.Before(end)
 }
 
@@ -1971,7 +2176,9 @@ func bookingItemFromRecord(id string, booking bookingRecord, updatedAt, existing
 		"end_date":              &types.AttributeValueMemberS{Value: booking.EndDate},
 		"status":                &types.AttributeValueMemberS{Value: booking.Status},
 		"day_km":                &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", booking.DayKM)},
+		"included_km_per_day":   &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", booking.IncludedKMPerDay)},
 		"nightly_rate":          &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", booking.NightlyRate)},
+		"pricing_policy":        &types.AttributeValueMemberS{Value: booking.PricingPolicy},
 		"cleaning_fee":          &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", booking.CleaningFee)},
 		"cleaning_fee_included": &types.AttributeValueMemberBOOL{Value: booking.CleaningFeeIncluded},
 		"km_rate":               &types.AttributeValueMemberN{Value: fmt.Sprintf("%.2f", booking.KMRate)},
@@ -1981,6 +2188,13 @@ func bookingItemFromRecord(id string, booking bookingRecord, updatedAt, existing
 		"month_key":             &types.AttributeValueMemberS{Value: booking.StartDate[:7]},
 		"created_at":            &types.AttributeValueMemberS{Value: createdAt},
 		"updated_at":            &types.AttributeValueMemberS{Value: updatedAt},
+	}
+	if booking.StartTime != "" {
+		item["start_time"] = &types.AttributeValueMemberS{Value: booking.StartTime}
+		item["end_time"] = &types.AttributeValueMemberS{Value: booking.EndTime}
+	}
+	if booking.KMPending {
+		item["km_pending"] = &types.AttributeValueMemberBOOL{Value: true}
 	}
 	if strings.TrimSpace(booking.GuestName) != "" {
 		item["guest_name"] = &types.AttributeValueMemberS{Value: strings.TrimSpace(booking.GuestName)}
@@ -2505,20 +2719,31 @@ func (r eventRecord) asTrip() (tripRecord, bool) {
 	}
 
 	return tripRecord{
-		ID:          r.ID,
-		Timestamp:   r.Timestamp,
-		UserName:    r.UserName,
-		StartKM:     *r.StartKM,
-		EndKM:       *r.EndKM,
-		DeltaKM:     *r.DeltaKM,
-		TripCostCHF: *r.TripCostCHF,
-		EventType:   r.EventType,
+		ID:               r.ID,
+		Timestamp:        r.Timestamp,
+		UserName:         r.UserName,
+		StartKM:          *r.StartKM,
+		EndKM:            *r.EndKM,
+		DeltaKM:          *r.DeltaKM,
+		TripCostCHF:      *r.TripCostCHF,
+		RentalNote:       r.RentalNote,
+		RentalAmountCHF:  r.RentalAmountCHF,
+		RentalReceivedBy: r.RentalReceivedBy,
+		EventType:        r.EventType,
 	}, true
+}
+
+func valueOrZero(value *float64) float64 {
+	if value == nil {
+		return 0
+	}
+	return *value
 }
 
 func (r eventRecord) asFuel() (fuelRecord, bool) {
 	missed := r.EventType == "fuel_missed"
 	partial := r.EventType == "fuel_partial" || r.EventType == "fuel_partial_updated"
+	estimated := r.EventType == "fuel_estimated" || r.EventType == "fuel_estimated_updated"
 	if !missed && (r.Liters == nil || r.FuelCostCHF == nil) {
 		return fuelRecord{}, false
 	}
@@ -2536,22 +2761,31 @@ func (r eventRecord) asFuel() (fuelRecord, bool) {
 	}
 
 	return fuelRecord{
-		ID:          r.ID,
-		Timestamp:   r.Timestamp,
-		UserName:    r.UserName,
-		OdometerKM:  odometerKM,
-		Liters:      liters,
-		FuelCostCHF: fuelCostCHF,
-		Missed:      missed,
-		Partial:     partial,
-		Note:        r.Note,
-		EventType:   r.EventType,
+		ID:               r.ID,
+		Timestamp:        r.Timestamp,
+		UserName:         r.UserName,
+		OdometerKM:       odometerKM,
+		Liters:           liters,
+		FuelCostCHF:      fuelCostCHF,
+		Missed:           missed,
+		Partial:          partial,
+		Estimated:        estimated,
+		PeriodStart:      r.PeriodStart,
+		PeriodEnd:        r.PeriodEnd,
+		DistanceKM:       valueOrZero(r.DistanceKM),
+		PriceCHFPerLiter: valueOrZero(r.PriceCHFPerLiter),
+		LitersPer100KM:   valueOrZero(r.LitersPer100KM),
+		Note:             r.Note,
+		EventType:        r.EventType,
 	}, true
 }
 
 func validateTripCreatePayload(payload tripRequest) error {
 	if strings.TrimSpace(payload.UserName) == "" {
 		return errors.New("user_name is required")
+	}
+	if err := validateRentalPayment(payload); err != nil {
+		return err
 	}
 	if err := validateEventDate(payload.Date); err != nil {
 		return err
@@ -2575,6 +2809,9 @@ func validateTripUpdatePayload(payload tripRequest) error {
 	if strings.TrimSpace(payload.UserName) == "" {
 		return errors.New("user_name is required")
 	}
+	if err := validateRentalPayment(payload); err != nil {
+		return err
+	}
 	if err := validateEventDate(payload.Date); err != nil {
 		return err
 	}
@@ -2597,8 +2834,29 @@ func validateFuel(payload fuelRequest) error {
 	if err := validateEventDate(payload.Date); err != nil {
 		return err
 	}
-	if payload.Missed && payload.Partial {
-		return errors.New("a fuel entry cannot be both missed and partial")
+	if (payload.Missed && payload.Partial) || (payload.Estimated && (payload.Missed || payload.Partial)) {
+		return errors.New("a fuel entry must have only one type")
+	}
+	if payload.Estimated {
+		if err := validateEventDate(payload.PeriodStart); err != nil {
+			return fmt.Errorf("period_start: %w", err)
+		}
+		if err := validateEventDate(payload.PeriodEnd); err != nil {
+			return fmt.Errorf("period_end: %w", err)
+		}
+		if payload.PeriodStart == "" || payload.PeriodEnd == "" || payload.PeriodEnd < payload.PeriodStart || payload.Date != payload.PeriodEnd {
+			return errors.New("estimated diesel needs a valid period and date equal to period_end")
+		}
+		if payload.OdometerKM != nil || payload.DistanceKM <= 0 || payload.PriceCHFPerLiter <= 0 || payload.LitersPer100KM <= 0 {
+			return errors.New("estimated diesel needs positive distance, price, and consumption without an odometer")
+		}
+		if math.IsNaN(payload.DistanceKM) || math.IsInf(payload.DistanceKM, 0) || math.IsNaN(payload.PriceCHFPerLiter) || math.IsInf(payload.PriceCHFPerLiter, 0) || math.IsNaN(payload.LitersPer100KM) || math.IsInf(payload.LitersPer100KM, 0) {
+			return errors.New("estimated diesel inputs must be finite")
+		}
+		if payload.Liters <= 0 || payload.FuelCostCHF <= 0 || math.Abs(payload.Liters-payload.FuelCostCHF/payload.PriceCHFPerLiter) > 0.011 {
+			return errors.New("estimated liters must match diesel cost divided by price")
+		}
+		return nil
 	}
 	if payload.Missed {
 		if payload.OdometerKM != nil && *payload.OdometerKM <= 0 {
@@ -2764,10 +3022,11 @@ func (h *handler) getLatestOpenTrip(ctx context.Context) (*tripRecord, error) {
 			continue
 		}
 		candidate := &tripRecord{
-			ID:        event.ID,
-			Timestamp: event.Timestamp,
-			UserName:  event.UserName,
-			StartKM:   *event.StartKM,
+			ID:         event.ID,
+			Timestamp:  event.Timestamp,
+			UserName:   event.UserName,
+			StartKM:    *event.StartKM,
+			RentalNote: event.RentalNote,
 		}
 		if latest == nil || candidate.Timestamp > latest.Timestamp {
 			latest = candidate

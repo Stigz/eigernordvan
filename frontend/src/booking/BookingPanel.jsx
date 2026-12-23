@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { messageFromApiPayload } from "../apiMessages";
 import { formatSwissDate } from "../dateFormatting";
+import { dialogText } from "../siteLanguage";
 import {
   addDays,
   buildBookingCalendarCells,
   calculateBookingPreview,
+  checkBookingAvailability,
+  dayBaseCHF,
+  dayKmRate,
+  dayPricingPolicy,
+  estimateDiesel,
+  fallbackDieselPrice,
+  validDistance,
   formatDateISO,
   isInternalBooking,
   monthLabel,
   parseIsoDate,
   paymentLabel,
   sharedOwnerNames,
+  seasonalPricingPolicy,
   toMonthStart,
 } from "./bookingUtils";
+import BookingDates from "./BookingDates";
+import BookingPrice, { RentalAmount } from "./BookingPrice";
 import "./bookingPanel.css";
 
 const initialBookingForm = {
@@ -20,10 +31,17 @@ const initialBookingForm = {
   internal_owner: sharedOwnerNames[0],
   start_date: "",
   end_date: "",
+  start_time: "",
+  end_time: "",
   status: "booked",
   guest_name: "",
   day_km: "",
+  included_km_per_day: 200,
   include_cleaning_fee: true,
+  pricing_policy: seasonalPricingPolicy,
+  nightly_rate: undefined,
+  cleaning_fee: 100,
+  km_rate: 0.5,
   payment_status: "unpaid",
   paid_by: "",
   paid_to: "",
@@ -34,14 +52,21 @@ const bookingFormFromRecord = (booking) => {
   const isInternal = isInternalBooking(booking);
 
   return {
-    booking_type: isInternal ? "internal" : "guest",
+    booking_type: booking.status === "blocked" ? "block" : isInternal ? "internal" : booking.pricing_policy === dayPricingPolicy ? "day" : "guest",
     internal_owner: isInternal ? booking.guest_name || sharedOwnerNames[0] : sharedOwnerNames[0],
     start_date: booking.start_date || "",
     end_date: booking.end_date || "",
+    start_time: booking.start_time || "",
+    end_time: booking.end_time || "",
     status: isInternal ? "booked" : booking.status || "booked",
     guest_name: isInternal ? "" : booking.guest_name || "",
-    day_km: isInternal || !booking.day_km ? "" : String(booking.day_km),
+    day_km: isInternal || booking.km_pending || booking.status === "blocked" ? "" : String(booking.day_km ?? 0),
+    included_km_per_day: booking.included_km_per_day ?? 0,
     include_cleaning_fee: isInternal ? false : booking.cleaning_fee_included ?? Number(booking.cleaning_fee || 0) > 0,
+    pricing_policy: booking.pricing_policy || "fixed",
+    nightly_rate: booking.nightly_rate ?? 100,
+    cleaning_fee: Number(booking.cleaning_fee) > 0 ? Number(booking.cleaning_fee) : 100,
+    km_rate: booking.km_rate ?? 0.5,
     payment_status: isInternal ? "unpaid" : booking.payment_status || "unpaid",
     paid_by: isInternal ? "" : booking.paid_by || "",
     paid_to: isInternal ? "" : booking.paid_to || "",
@@ -49,55 +74,59 @@ const bookingFormFromRecord = (booking) => {
   };
 };
 
-const resetBookingFormAfterSave = (previous) => ({
-  ...initialBookingForm,
-  booking_type: previous.booking_type,
-  internal_owner: previous.internal_owner || sharedOwnerNames[0],
-  guest_name: previous.booking_type === "internal" ? "" : previous.guest_name,
-  paid_to: previous.booking_type === "internal" ? "" : previous.paid_to,
-  include_cleaning_fee: previous.booking_type === "internal" ? false : initialBookingForm.include_cleaning_fee,
-});
-
 const sortBookingsByDate = (items) =>
   [...items].sort((left, right) => {
     if ((left.start_date || "") === (right.start_date || "")) {
-      return (left.id || "").localeCompare(right.id || "");
+      return (left.start_time || "").localeCompare(right.start_time || "") || (left.id || "").localeCompare(right.id || "");
     }
     return (left.start_date || "").localeCompare(right.start_date || "");
   });
 
 export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false, people = [] }) {
   const [bookingForm, setBookingForm] = useState(initialBookingForm);
+  const [bookingStage, setBookingStage] = useState("estimate");
   const [bookingEditId, setBookingEditId] = useState("");
   const [bookingStatus, setBookingStatus] = useState({ state: "idle", message: "" });
+  const [dieselPrice, setDieselPrice] = useState(fallbackDieselPrice);
   const [bookings, setBookings] = useState([]);
   const [bookingTableState, setBookingTableState] = useState({ state: "loading", message: "Loading bookings..." });
   const [bookingMonth, setBookingMonth] = useState(() => toMonthStart(new Date()));
 
   const visibleBookingMonth = useMemo(() => toMonthStart(bookingMonth), [bookingMonth]);
+  const isDayRental = bookingForm.booking_type === "day";
   const isInternalForm = bookingForm.booking_type === "internal";
+  const isBlockForm = bookingForm.booking_type === "block";
+  const isNoChargeForm = isInternalForm || isBlockForm;
   const bookingPreview = useMemo(
     () =>
       calculateBookingPreview(
         bookingForm.start_date,
         bookingForm.end_date,
-        isInternalForm ? 0 : bookingForm.day_km,
-        isInternalForm ? false : bookingForm.include_cleaning_fee,
-        isInternalForm ? { nightlyRate: 0, cleaningFee: 0, kmRate: 0 } : undefined,
+        isNoChargeForm && bookingStage === "manage" ? 0 : bookingForm.day_km,
+        isNoChargeForm && bookingStage === "manage" ? false : bookingForm.include_cleaning_fee,
+        isNoChargeForm && bookingStage === "manage"
+          ? { nightlyRate: 0, cleaningFee: 0, kmRate: 0, includedKmPerDay: 0 }
+          : { includedKmPerDay: bookingForm.included_km_per_day, pricingPolicy: bookingForm.pricing_policy, nightlyRate: bookingForm.nightly_rate, cleaningFee: bookingForm.cleaning_fee, kmRate: bookingForm.km_rate },
       ),
-    [bookingForm.start_date, bookingForm.end_date, bookingForm.day_km, bookingForm.include_cleaning_fee, isInternalForm],
+    [bookingForm.start_date, bookingForm.end_date, bookingForm.day_km, bookingForm.include_cleaning_fee, bookingForm.included_km_per_day, bookingForm.pricing_policy, bookingForm.nightly_rate, bookingForm.cleaning_fee, bookingForm.km_rate, isNoChargeForm, bookingStage],
   );
+  const availability = checkBookingAvailability(
+    bookingForm.start_date, bookingForm.end_date, bookings, bookingEditId, isDayRental ? bookingForm : null,
+  );
+  const reservedSlots = isDayRental ? bookings
+    .filter((entry) => entry.id !== bookingEditId && entry.start_date === bookingForm.start_date && entry.start_time && entry.status === "booked")
+    .map((entry) => `${entry.start_time}–${entry.end_time}`) : [];
+  const hasEstimatedKm = validDistance(bookingForm.day_km);
+  const diesel = estimateDiesel(bookingForm.day_km, dieselPrice.chf_per_liter);
+  const canContinueBooking = bookingTableState.state === "success" && availability.state === "available"
+    && (bookingForm.day_km === "" || hasEstimatedKm);
   const calendarCells = useMemo(
-    () =>
-      buildBookingCalendarCells(visibleBookingMonth, bookings, {
-        start_date: bookingForm.start_date,
-        end_date: bookingForm.end_date,
-      }),
-    [visibleBookingMonth, bookings, bookingForm.start_date, bookingForm.end_date],
+    () => buildBookingCalendarCells(visibleBookingMonth, bookings, bookingForm),
+    [visibleBookingMonth, bookings, bookingForm],
   );
   const paymentPeople = useMemo(() => [...new Set([...sharedOwnerNames, ...people.filter(Boolean)])], [people]);
   const isEditingBooking = Boolean(bookingEditId);
-  const showPaymentPeople = !isInternalForm && bookingForm.payment_status !== "unpaid";
+  const showPaymentPeople = !isNoChargeForm && bookingForm.payment_status !== "unpaid";
 
   const loadBookings = async () => {
     if (!apiBaseUrl) {
@@ -131,19 +160,44 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
     loadBookings();
   }, [apiBaseUrl, canViewBookingDetails]);
 
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    const controller = new AbortController();
+    fetch(`${apiBaseUrl}/bookings/diesel-price`, { signal: controller.signal })
+      .then((response) => response.status === 200 ? response.json() : null)
+      .then((price) => {
+        if (price?.date >= fallbackDieselPrice.date && Number.isFinite(price.chf_per_liter) && price.chf_per_liter > 0) {
+          setDieselPrice(price);
+        }
+      })
+      .catch(() => { /* Keep the dated TCS fallback if the lookup fails. */ });
+    return () => controller.abort();
+  }, [apiBaseUrl]);
+
   const handleBookingChange = (event) => {
-    const { name, type, checked, value } = event.target;
+    const { name, type, checked, value } = event.currentTarget;
 
     if (name === "booking_type") {
-      const nextIsInternal = value === "internal";
+      if (value === bookingForm.booking_type) return;
+      const nextIsInternal = value === "internal" || value === "block";
+      const day = value === "day";
+      setBookingStatus({ state: "idle", message: "" });
       setBookingForm((prev) => ({
         ...prev,
         booking_type: value,
         internal_owner: prev.internal_owner || sharedOwnerNames[0],
-        status: nextIsInternal ? "booked" : prev.status || "booked",
+        status: value === "block" ? "blocked" : "booked",
         guest_name: nextIsInternal ? "" : prev.guest_name,
         day_km: nextIsInternal ? "" : prev.day_km,
-        include_cleaning_fee: nextIsInternal ? false : prev.include_cleaning_fee,
+        end_date: day ? prev.start_date : prev.booking_type === "day" ? "" : prev.end_date,
+        start_time: "",
+        end_time: "",
+        pricing_policy: day ? dayPricingPolicy : seasonalPricingPolicy,
+        nightly_rate: undefined,
+        included_km_per_day: day ? 0 : 200,
+        cleaning_fee: day ? 0 : 100,
+        include_cleaning_fee: !day && !nextIsInternal,
+        km_rate: day ? dayKmRate : 0.5,
         payment_status: nextIsInternal ? "unpaid" : prev.payment_status,
         paid_by: nextIsInternal ? "" : prev.paid_by,
         paid_to: nextIsInternal ? "" : prev.paid_to,
@@ -154,18 +208,23 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
     setBookingForm((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
+      ...(name === "start_date" && isDayRental ? { end_date: value } : {}),
       ...(name === "payment_status" && value === "unpaid" ? { paid_by: "", paid_to: "" } : {}),
     }));
+    if (name === "start_date" && value) setBookingMonth(toMonthStart(parseIsoDate(value)));
+    if (bookingStage === "booking" && ["start_date", "end_date", "day_km"].includes(name)) setBookingStage("estimate");
   };
 
   const handleBookingDayClick = (cell) => {
-    if (!canViewBookingDetails) {
+    if (!canViewBookingDetails && !(isDayRental && bookingStage === "estimate")) {
       return;
     }
 
     setBookingMonth(toMonthStart(cell.date));
+    if (bookingStage === "booking") setBookingStage("estimate");
     setBookingStatus({ state: "idle", message: "" });
     setBookingForm((prev) => {
+      if (isDayRental) return { ...prev, start_date: cell.iso, end_date: cell.iso };
       if (!prev.start_date || prev.end_date) {
         return { ...prev, start_date: cell.iso, end_date: "" };
       }
@@ -182,6 +241,14 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
     setBookingEditId("");
     setBookingForm(initialBookingForm);
     setBookingStatus({ state: "idle", message: "" });
+    setBookingStage("estimate");
+  };
+
+  const startAdminBooking = (type) => {
+    setBookingEditId("");
+    setBookingForm({ ...initialBookingForm, booking_type: type, status: type === "block" ? "blocked" : "booked", include_cleaning_fee: false });
+    setBookingStatus({ state: "idle", message: "" });
+    setBookingStage("manage");
   };
 
   const handleEditBooking = (booking) => {
@@ -189,6 +256,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
     setBookingForm(bookingFormFromRecord(booking));
     setBookingMonth(toMonthStart(parseIsoDate(booking.start_date || formatDateISO(new Date()))));
     setBookingStatus({ state: "idle", message: "" });
+    setBookingStage("manage");
   };
 
   const handleDeleteBooking = async (booking) => {
@@ -197,7 +265,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
       return;
     }
     const label = booking.guest_name || `${formatSwissDate(booking.start_date)} to ${formatSwissDate(booking.end_date)}`;
-    if (!window.confirm(`Delete booking for ${label}? This cannot be undone.`)) {
+    if (!window.confirm(dialogText(`Delete booking for ${label}? This cannot be undone.`))) {
       return;
     }
     setBookingStatus({ state: "loading", message: "Deleting booking..." });
@@ -212,6 +280,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
       if (bookingEditId === booking.id) {
         setBookingEditId("");
         setBookingForm(initialBookingForm);
+        setBookingStage("estimate");
       }
       setBookingStatus({ state: "success", message: "Booking deleted." });
       await loadBookings();
@@ -222,6 +291,10 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
 
   const handleBookingSubmit = async (event) => {
     event.preventDefault();
+    if (!canContinueBooking || (!isNoChargeForm && !bookingForm.guest_name.trim())) {
+      setBookingStatus({ state: "error", message: "Check availability and booking details before saving." });
+      return;
+    }
     setBookingStatus({ state: "loading", message: isEditingBooking ? "Saving booking changes..." : "Saving booking..." });
 
     try {
@@ -234,13 +307,14 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
       }
 
       const notes = bookingForm.notes.trim() || undefined;
-      const bookingPayload = isInternalForm
+      const bookingPayload = isNoChargeForm
         ? {
             start_date: bookingForm.start_date,
             end_date: bookingForm.end_date,
-            status: "booked",
-            guest_name: bookingForm.internal_owner,
+            status: isBlockForm ? "blocked" : "booked",
+            guest_name: isBlockForm ? undefined : bookingForm.internal_owner,
             day_km: 0,
+            included_km_per_day: 0,
             nightly_rate: 0,
             cleaning_fee_included: false,
             cleaning_fee: 0,
@@ -251,14 +325,18 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
         : {
             start_date: bookingForm.start_date,
             end_date: bookingForm.end_date,
+            start_time: isDayRental ? bookingForm.start_time : undefined,
+            end_time: isDayRental ? bookingForm.end_time : undefined,
             status: bookingForm.status,
             guest_name: bookingForm.guest_name.trim() || undefined,
-            day_km: Number(bookingForm.day_km || 0),
-            nightly_rate: 100,
+            day_km: hasEstimatedKm ? Number(bookingForm.day_km) : undefined,
+            included_km_per_day: Number(bookingForm.included_km_per_day),
+            pricing_policy: bookingForm.pricing_policy,
+            nightly_rate: bookingForm.pricing_policy === "fixed" ? bookingForm.nightly_rate : undefined,
             cleaning_fee_included: bookingForm.include_cleaning_fee,
-            cleaning_fee: bookingForm.include_cleaning_fee ? 100 : 0,
-            km_rate: 0.5,
-            payment_status: bookingForm.payment_status,
+            cleaning_fee: bookingForm.include_cleaning_fee ? Number(bookingForm.cleaning_fee) : 0,
+            km_rate: Number(bookingForm.km_rate),
+            payment_status: bookingStage === "booking" ? "unpaid" : bookingForm.payment_status,
             paid_by: showPaymentPeople ? bookingForm.paid_by.trim() || undefined : undefined,
             paid_to: showPaymentPeople ? bookingForm.paid_to.trim() || undefined : undefined,
             notes,
@@ -281,130 +359,194 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
 
       setBookingStatus({
         state: "success",
-        message: isInternalForm
-          ? `Saved internal booking · ${payload.nights ?? bookingPreview.nights} days`
-          : `Saved ${payload.status} booking · ${payload.nights} nights · CHF ${payload.estimate_total.toFixed(2)}`,
+        message: isNoChargeForm
+          ? `Saved ${isBlockForm ? "date block" : "internal booking"} · ${payload.nights ?? bookingPreview.nights} days`
+          : <>
+              <span>{isDayRental ? "Day rental" : "Van rental"}</span> · {formatSwissDate(payload.start_date)}
+              {isDayRental ? ` · ${payload.start_time}–${payload.end_time}` : ` – ${formatSwissDate(payload.end_date)}`}
+              {" · "}<RentalAmount total={payload.estimate_total} kmKnown={!payload.km_pending} />
+            </>,
       });
-      setBookingEditId("");
-      setBookingForm((prev) => resetBookingFormAfterSave(prev));
+      if (canViewBookingDetails) {
+        setBookingEditId(payload.id);
+        setBookingForm(bookingFormFromRecord(payload));
+        setBookingStage("manage");
+      } else {
+        setBookingForm(initialBookingForm);
+        setBookingStage("confirmed");
+      }
       await loadBookings();
     } catch (_error) {
       setBookingStatus({ state: "error", message: "Network error while saving booking." });
     }
   };
 
+  const dateFields = <BookingDates form={bookingForm} dayRental={isDayRental} onChange={handleBookingChange} reservedSlots={reservedSlots} />;
+  const availabilityState = bookingTableState.state === "success" ? availability.state : bookingTableState.state;
+  const availabilityMessages = {
+    loading: "Checking availability…",
+    error: `Availability unavailable: ${bookingTableState.message}`,
+    incomplete: isDayRental ? "Choose a date and both times." : "Choose pick-up and return dates to check availability.",
+    invalid: isDayRental ? "Return time must be after pick-up." : "Return must be after pick-up.",
+    unavailable: isDayRental ? "This time is already booked or blocked." : "These dates are already booked or blocked. Please choose other dates.",
+    available: isDayRental ? "This time slot is available." : "These dates are available.",
+  };
+  const availabilityNotice = (
+    <div className={`booking-availability ${availabilityState}`} role="status">{availabilityMessages[availabilityState]}</div>
+  );
+
   return (
     <div className="panel-grid">
-      {canViewBookingDetails && (
-        <section className="card">
-          <header>
-            <p className="eyebrow">Bookings</p>
-            <h1>{isEditingBooking ? "Edit booking" : "Create booking"}</h1>
-            <p className="subtitle">100/night + optional 100 cleaning + 0.50/km for daytime use.</p>
-          </header>
+      <section className="card booking-flow">
+        <header>
+          <p className="eyebrow">Booking</p>
+          <h1>{bookingStage === "estimate" ? "Check dates and price" : bookingStage === "booking" ? "Make your booking" : bookingStage === "confirmed" ? "Your booking is saved" : "Booking details"}</h1>
+          {bookingStage === "manage"
+            ? <p className="subtitle">Update the booking, payment and final kilometres here.</p>
+            : <p className="booking-tank">You get the van with a full tank. Please fill up with diesel before returning it.</p>}
+        </header>
 
-          <form className="form" onSubmit={handleBookingSubmit}>
+        {bookingStage === "confirmed" && <div className="booking-step"><p className="subtitle">Your dates are reserved. The van team handles payment and any changes to your booking.</p><button type="button" className="cancel" onClick={() => { setBookingStage("estimate"); setBookingStatus({ state: "idle", message: "" }); }}>Check another trip</button></div>}
+        {bookingStage === "estimate" && (
+          <div className="booking-mode" role="group" aria-label="Rental type">
+            <button type="button" name="booking_type" value="guest" aria-pressed={!isDayRental} onClick={handleBookingChange}>Overnight</button>
+            <button type="button" name="booking_type" value="day" aria-pressed={isDayRental} onClick={handleBookingChange}>Day rental</button>
+          </div>
+        )}
+        {bookingStage === "estimate" && isDayRental && (
+          <div className="booking-seasonal-rates">
+            <div><span>Day rental</span><strong>CHF {dayBaseCHF} + CHF {dayKmRate.toFixed(2)}/km</strong></div>
+          </div>
+        )}
+        {bookingStage === "estimate" && !isDayRental && (
+          <div className="booking-seasonal-rates" aria-label="Nightly rates">
+            <div><span>November–March</span><strong>CHF 75 / night</strong></div>
+            <div><span>April–October</span><strong>CHF 100 / night</strong></div>
+            <p>Each rental day includes 200 km. The return date is not charged.</p>
+          </div>
+        )}
+
+        {bookingStage === "estimate" && (
+          <div className="booking-step">
+            <p className="booking-step-label">Step 1 of 2 · Estimate</p>
+            {dateFields}
             <label className="field">
-              <span>Booking type</span>
+              <span>Estimated km (optional)</span>
+              <input type="number" name="day_km" value={bookingForm.day_km} onChange={handleBookingChange} min="0" step="1" placeholder="For the whole trip" />
+            </label>
+            {bookingForm.day_km !== "" && !hasEstimatedKm && <p className="booking-condition" role="alert">Enter whole kilometres, 0 or more.</p>}
+            {availabilityNotice}
+            {(isDayRental || bookingPreview.nights > 0) && (
+              <BookingPrice preview={bookingPreview} dayRental={isDayRental} diesel={diesel} price={dieselPrice} />
+            )}
+            <div className="form-actions">
+              <button type="button" className="submit" disabled={!canContinueBooking} onClick={() => { setBookingStatus({ state: "idle", message: "" }); setBookingStage("booking"); }}>
+                Continue to booking
+              </button>
+            </div>
+          </div>
+        )}
+
+        {bookingStage === "booking" && (
+          <form className="form booking-step" onSubmit={handleBookingSubmit}>
+            <p className="booking-step-label">Step 2 of 2 · Booking</p>
+            <div className="booking-recap">
+              <strong>{isDayRental
+                ? `${formatSwissDate(bookingForm.start_date)} · ${bookingForm.start_time}–${bookingForm.end_time}`
+                : `${formatSwissDate(bookingForm.start_date)} to ${formatSwissDate(bookingForm.end_date)}`}</strong>
+              <span><span>Van rental</span> · <RentalAmount total={bookingPreview.total} kmKnown={hasEstimatedKm} /></span>
+              {isDayRental && <small>CHF {dayBaseCHF} + CHF {dayKmRate.toFixed(2)}/km</small>}
+              <small><span>Diesel at the pump</span> · {hasEstimatedKm ? `≈ CHF ${diesel.toFixed(2)} (${bookingForm.day_km} km)` : "?"}</small>
+            </div>
+            <label className="field">
+              <span>Guest name</span>
+              <input type="text" name="guest_name" value={bookingForm.guest_name} onChange={handleBookingChange} required />
+            </label>
+            <label className="field">
+              <span>Note for this booking (optional)</span>
+              <input type="text" name="notes" value={bookingForm.notes} onChange={handleBookingChange} />
+            </label>
+            <p className="booking-condition">{canViewBookingDetails ? "You can record payment and final kilometres after saving." : "The van team will arrange payment and record the final kilometres after your trip."}</p>
+            <div className="form-actions">
+              <button className="submit" type="submit" disabled={bookingStatus.state === "loading" || !canContinueBooking}>
+                {bookingStatus.state === "loading" ? "Saving…" : "Confirm booking"}
+              </button>
+              <button type="button" className="cancel" onClick={() => setBookingStage("estimate")}>Back to estimate</button>
+            </div>
+          </form>
+        )}
+
+        {bookingStage === "manage" && canViewBookingDetails && (
+          <form className="form booking-step" onSubmit={handleBookingSubmit}>
+            <p className="booking-step-label">{isEditingBooking ? "After booking · Update details" : "Owner entry"}</p>
+            <label className="field">
+              <span>Entry type</span>
               <select name="booking_type" value={bookingForm.booking_type} onChange={handleBookingChange}>
-                <option value="guest">Guest rental</option>
-                <option value="internal">Internal</option>
+                <option value="guest">Overnight</option>
+                <option value="day">Day rental</option>
+                <option value="internal">Internal use</option>
+                <option value="block">Block dates</option>
               </select>
             </label>
-            <label className="field">
-              <span>Check-in date</span>
-              <input type="date" name="start_date" value={bookingForm.start_date} onChange={handleBookingChange} required />
-            </label>
-            <label className="field">
-              <span>Check-out date</span>
-              <input type="date" name="end_date" value={bookingForm.end_date} onChange={handleBookingChange} required />
-            </label>
-            {isInternalForm ? (
+            {dateFields}
+            {availabilityNotice}
+            {isInternalForm && (
               <label className="field">
                 <span>Mitinhaber</span>
                 <select name="internal_owner" value={bookingForm.internal_owner} onChange={handleBookingChange}>
-                  {sharedOwnerNames.map((owner) => (
-                    <option key={owner} value={owner}>
-                      {owner}
-                    </option>
-                  ))}
+                  {sharedOwnerNames.map((owner) => <option key={owner} value={owner}>{owner}</option>)}
                 </select>
               </label>
-            ) : (
+            )}
+            {!isNoChargeForm && (
               <>
-                <label className="field">
-                  <span>Status</span>
-                  <select name="status" value={bookingForm.status} onChange={handleBookingChange}>
-                    <option value="booked">Booked</option>
-                    <option value="blocked">Blocked</option>
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Guest name</span>
-                  <input type="text" name="guest_name" value={bookingForm.guest_name} onChange={handleBookingChange} placeholder="Optional" />
-                </label>
-                <label className="field">
-                  <span>Daytime kilometers</span>
-                  <input type="number" name="day_km" value={bookingForm.day_km} onChange={handleBookingChange} min="0" step="0.1" placeholder="0" />
-                </label>
-                <label className="checkbox-row">
-                  <input type="checkbox" name="include_cleaning_fee" checked={bookingForm.include_cleaning_fee} onChange={handleBookingChange} />
-                  <span>Include CHF 100 cleaning fee</span>
-                </label>
+                {bookingForm.pricing_policy === "fixed" && (
+                  <div className="booking-agreed-rate">
+                    <p><span>Agreed nightly rate</span>: CHF {Number(bookingForm.nightly_rate).toFixed(2)}</p>
+                    <button type="button" className="table-btn" onClick={() => setBookingForm((current) => ({ ...current, pricing_policy: seasonalPricingPolicy, nightly_rate: undefined }))}>Apply current seasonal rates</button>
+                  </div>
+                )}
+                <label className="field"><span>Guest name</span><input type="text" name="guest_name" value={bookingForm.guest_name} onChange={handleBookingChange} required /></label>
+                <label className="field"><span>{isEditingBooking ? "Actual or latest estimated total km" : "Estimated total km"}</span><input type="number" name="day_km" value={bookingForm.day_km} onChange={handleBookingChange} min="0" step="1" placeholder="For the whole trip" /></label>
+                {!isDayRental && <label className="checkbox-row"><input type="checkbox" name="include_cleaning_fee" checked={bookingForm.include_cleaning_fee} onChange={handleBookingChange} /><span>Include CHF 100 cleaning fee</span></label>}
                 <label className="field">
                   <span>Payment status</span>
                   <select name="payment_status" value={bookingForm.payment_status} onChange={handleBookingChange}>
-                    <option value="unpaid">Unpaid</option>
-                    <option value="partial">Partially paid</option>
-                    <option value="paid">Paid</option>
+                    <option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option>
                   </select>
                 </label>
                 {showPaymentPeople && (
                   <>
-                    <label className="field">
-                      <span>Paid by</span>
-                      <input list="booking-people" type="text" name="paid_by" value={bookingForm.paid_by} onChange={handleBookingChange} placeholder="Guest or person" />
-                    </label>
-                    <label className="field">
-                      <span>Paid to</span>
-                      <input list="booking-people" type="text" name="paid_to" value={bookingForm.paid_to} onChange={handleBookingChange} placeholder="Owner/person" />
-                    </label>
-                    <datalist id="booking-people">
-                      {paymentPeople.map((person) => (
-                        <option key={person} value={person} />
-                      ))}
-                    </datalist>
+                    <label className="field"><span>Paid by</span><input list="booking-people" type="text" name="paid_by" value={bookingForm.paid_by} onChange={handleBookingChange} placeholder="Guest or person" /></label>
+                    <label className="field"><span>Paid to</span><input list="booking-people" type="text" name="paid_to" value={bookingForm.paid_to} onChange={handleBookingChange} placeholder="Owner/person" /></label>
+                    <datalist id="booking-people">{paymentPeople.map((person) => <option key={person} value={person} />)}</datalist>
                   </>
                 )}
               </>
             )}
-            <label className="field">
-              <span>Notes</span>
-              <input type="text" name="notes" value={bookingForm.notes} onChange={handleBookingChange} placeholder="Optional" />
-            </label>
+            <label className="field"><span>Notes (optional)</span><input type="text" name="notes" value={bookingForm.notes} onChange={handleBookingChange} /></label>
             <article className="summary-card">
-              <p className="summary-label">{isInternalForm ? "Internal days" : "Live estimate"}</p>
-              <p className="summary-value">{isInternalForm ? `${bookingPreview.nights} days` : `CHF ${bookingPreview.total.toFixed(2)}`}</p>
-              <p className="summary-hint">
-                {isInternalForm
-                  ? "No price or cleaning fee"
-                  : `${bookingPreview.nights} nights · ${bookingForm.include_cleaning_fee ? "CHF 100 cleaning" : "no cleaning fee"} · km fee`}
-              </p>
+              <p className="summary-label">{isNoChargeForm ? "Days reserved" : "Current total"}</p>
+              <p className="summary-value">{isNoChargeForm ? `${bookingPreview.nights} days` : <RentalAmount total={bookingPreview.total} kmKnown={hasEstimatedKm} />}</p>
+              {!isNoChargeForm && bookingPreview.nightlyBreakdown.map((item) => <p className="summary-hint" key={item.season}>{`${item.nights} ${item.nights === 1 ? "night" : "nights"} × CHF ${item.rate}`}</p>)}
+              {isDayRental && <p className="summary-hint">CHF {dayBaseCHF} + {hasEstimatedKm ? bookingForm.day_km : "?"} km × CHF {dayKmRate.toFixed(2)}</p>}
+              {!isNoChargeForm && !isDayRental && <p className="summary-hint"><span>{`${bookingPreview.includedKm} km included`}</span> · <span>{hasEstimatedKm ? `${bookingPreview.extraKm} extra km` : "?"}</span> · <span>{bookingForm.include_cleaning_fee ? `CHF ${bookingPreview.cleaningFee.toFixed(2)} cleaning` : "no cleaning fee"}</span>{Number(bookingForm.included_km_per_day) === 0 && <> · <span>earlier km pricing</span></>}</p>}
             </article>
             <div className="form-actions">
-              <button className="submit" type="submit" disabled={bookingStatus.state === "loading"}>
-                {bookingStatus.state === "loading" ? "Saving..." : isEditingBooking ? "Save changes" : "Create booking"}
-              </button>
-              {isEditingBooking && (
-                <button type="button" className="cancel" onClick={handleCancelBookingEdit}>
-                  Cancel edit
-                </button>
-              )}
+              <button className="submit" type="submit" disabled={bookingStatus.state === "loading" || !canContinueBooking}>{bookingStatus.state === "loading" ? "Saving…" : isEditingBooking ? "Save changes" : "Save entry"}</button>
+              <button type="button" className="cancel" onClick={handleCancelBookingEdit}>Back to estimate</button>
             </div>
           </form>
-          {bookingStatus.state !== "idle" && <div className={`status ${bookingStatus.state}`}>{bookingStatus.message}</div>}
-        </section>
-      )}
+        )}
+        {bookingStatus.state !== "idle" && <div className={`status ${bookingStatus.state}`} role="status">{bookingStatus.message}</div>}
+        {canViewBookingDetails && bookingStage === "estimate" && (
+          <div className="booking-owner-actions">
+            <span>Owner tools</span>
+            <button type="button" className="table-btn" onClick={() => startAdminBooking("internal")}>Record internal use</button>
+            <button type="button" className="table-btn" onClick={() => startAdminBooking("block")}>Block dates</button>
+          </div>
+        )}
+      </section>
 
       <section className="card table-card">
         <header className="calendar-header">
@@ -426,6 +568,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
           <span className="legend-pill open">Open</span>
           <span className="legend-pill booked">Booked</span>
           <span className="legend-pill blocked">Blocked</span>
+          {calendarCells.some((cell) => cell.status === "timed") && <span className="legend-pill timed">Partly booked</span>}
         </div>
 
         {bookingTableState.state === "error" ? (
@@ -443,7 +586,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
               } ${cell.isSelectionEnd ? "selection-end" : ""}`.trim();
               const ariaLabel = `${formatSwissDate(cell.iso)}: ${cell.status}${cell.isSelected ? ", selected" : ""}`;
 
-              return canViewBookingDetails ? (
+              return canViewBookingDetails || (isDayRental && bookingStage === "estimate") ? (
                 <button
                   key={cell.iso}
                   type="button"
@@ -489,20 +632,21 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
                   </tr>
                 ) : (
                   bookings.map((booking) => {
-                    const bookingIsInternal = isInternalBooking(booking);
+                    const bookingIsBlocked = booking.status === "blocked";
+                    const bookingIsInternal = !bookingIsBlocked && isInternalBooking(booking);
 
                     return (
                       <tr key={booking.id}>
-                        <td>{formatSwissDate(booking.start_date)}</td>
-                        <td>{formatSwissDate(booking.end_date)}</td>
+                        <td>{formatSwissDate(booking.start_date)} {booking.start_time}</td>
+                        <td>{formatSwissDate(booking.end_date)} {booking.end_time}</td>
                         <td>{booking.status}</td>
                         <td>
-                          <span className={`booking-type-pill ${bookingIsInternal ? "internal" : "guest"}`}>{bookingIsInternal ? "Internal" : "Guest"}</span>
+                          <span className={`booking-type-pill ${bookingIsBlocked ? "blocked" : bookingIsInternal ? "internal" : "guest"}`}>{bookingIsBlocked ? "Blocked" : bookingIsInternal ? "Internal" : booking.start_time ? "Day rental" : "Guest"}</span>
                         </td>
-                        <td>{booking.guest_name || "—"}</td>
-                        <td>{booking.nights}</td>
-                        <td>{bookingIsInternal ? "Internal" : Number(booking.estimate_total || 0).toFixed(2)}</td>
-                        <td>{paymentLabel(booking)}</td>
+                        <td data-no-translate="">{booking.guest_name || "—"}</td>
+                        <td>{booking.start_time ? 1 : booking.nights}</td>
+                        <td>{bookingIsBlocked ? "—" : bookingIsInternal ? "Internal" : `${booking.km_pending ? "From " : ""}${Number(booking.estimate_total || 0).toFixed(2)}`}</td>
+                        <td>{bookingIsBlocked ? "—" : paymentLabel(booking)}</td>
                         <td>
                           <div className="row-actions">
                             <button type="button" className="table-btn" onClick={() => handleEditBooking(booking)}>

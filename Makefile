@@ -1,4 +1,4 @@
-.PHONY: build-backend package-backend terraform-init terraform-apply terraform-apply-ci deploy deploy-ci frontend-install frontend-build frontend-deploy accounting-preflight
+.PHONY: build-backend package-backend terraform-init terraform-apply terraform-apply-ci deploy deploy-ci frontend-install frontend-build frontend-deploy frontend-publish accounting-preflight
 
 LAMBDA_BIN=backend/dist/bootstrap
 LAMBDA_ZIP=backend/dist/lambda.zip
@@ -23,11 +23,21 @@ terraform-apply:
 	cd infra && terraform apply
 
 terraform-apply-ci:
-	cd infra && terraform apply -auto-approve
+	cd infra && terraform plan -out=deploy.tfplan
+	cd infra && terraform show -json deploy.tfplan | jq -e 'all(.resource_changes[]; (.address | startswith("aws_s3_object.frontend_files[")) or (.change.actions | index("delete") == null))'
+	cd infra && terraform apply deploy.tfplan
 
 deploy: package-backend terraform-init terraform-apply frontend-deploy
 
-deploy-ci: package-backend terraform-init terraform-apply-ci frontend-deploy
+# Terraform enumerates frontend/dist. Build the production bundle before planning
+# so a clean CI checkout never looks like a request to delete the website.
+deploy-ci: package-backend terraform-init frontend-install
+	cd backend && go test ./...
+	cd frontend && npm test
+	cd frontend && VITE_API_URL=$$(cd ../infra && terraform output -raw api_url) npm run build
+	test -s frontend/dist/index.html
+	$(MAKE) terraform-apply-ci
+	$(MAKE) frontend-publish
 
 frontend-install:
 	cd frontend && if [ -f package-lock.json ]; then npm ci; else npm install; fi
@@ -37,6 +47,9 @@ frontend-build: frontend-install
 
 frontend-deploy: frontend-install
 	cd frontend && VITE_API_URL=$$(cd ../infra && terraform output -raw api_url) npm run build
+	$(MAKE) frontend-publish
+
+frontend-publish:
 	aws s3 sync frontend/dist s3://$$(cd infra && terraform output -raw frontend_bucket_name) --delete
 	aws cloudfront create-invalidation --distribution-id $$(cd infra && terraform output -raw frontend_distribution_id) --paths "/*"
 

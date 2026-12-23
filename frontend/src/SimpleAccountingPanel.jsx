@@ -27,7 +27,7 @@ const SettlementAction = ({ balance }) => {
   return <strong className="simple-settlement-even">Settled</strong>;
 };
 
-export default function SimpleAccountingPanel({ trips = [], fuelEntries = [], costEntries = [], people = [] }) {
+export default function SimpleAccountingPanel({ trips = [], fuelEntries = [], costEntries = [], people = [], onNavigate }) {
   const [settings, setSettings] = useState(loadSettings);
 
   useEffect(() => {
@@ -58,6 +58,8 @@ export default function SimpleAccountingPanel({ trips = [], fuelEntries = [], co
           Kilometres create the charges. Diesel and other costs credit the person who paid. Vermietung kilometres are excluded.
         </p>
       </header>
+
+      {onNavigate && <div className="workspace-actions"><button type="button" className="table-btn" onClick={() => onNavigate("finance")}>Finanzierung & Jahresbudget</button><button type="button" className="table-btn" onClick={() => onNavigate("maintenance")}>Unterhalt ansehen</button></div>}
 
       <div className="inline-grid two-col simple-accounting-settings">
         <label className="field">
@@ -96,6 +98,8 @@ export default function SimpleAccountingPanel({ trips = [], fuelEntries = [], co
           </>
         )}
       </div>
+
+      <p className="subtitle">Rental income received: <strong>{chf(accounting.rental.receivedCHF)}</strong> · <strong>{accounting.rental.openCount} open</strong>. <span>Open rentals are excluded from income until resolved in the km tab.</span></p>
 
       <div className="summary-grid compact-summary-grid simple-accounting-totals">
         <article className="summary-card compact-summary-card">

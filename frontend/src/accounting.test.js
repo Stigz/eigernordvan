@@ -23,6 +23,18 @@ const settings = {
 };
 
 describe("calculateAccountingProjection", () => {
+  it("counts a day rental paid to an owner as rental income without night charges", () => {
+    const projection = calculateAccountingProjection({
+      settings, people: ["Nic"], period: "2027-01",
+      bookings: [{
+        status: "booked", pricing_policy: "day_v1", start_date: "2027-01-17", end_date: "2027-01-17",
+        start_time: "08:30", end_time: "12:00", nights: 0, paid_to: "Nic", payment_status: "paid", estimate_total: 70,
+      }],
+    });
+    expect(projection.sharedPot.external_income_chf).toBe(70);
+    expect(projection.nightsByPerson.Nic).toBe(0);
+  });
+
   it("charges usage by kilometer and night", () => {
     const projection = calculateAccountingProjection({
       settings,

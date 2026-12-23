@@ -1,0 +1,57 @@
+.entry-site { min-height: 100vh; background: radial-gradient(ellipse at 10% 0%, #e8f3f1, transparent 55%), #f5f7fa; }
+.entry-header { max-width: 1240px; margin: auto; display: flex; align-items: center; gap: 20px; padding: 24px 24px 18px; padding-right: 196px; flex-wrap: wrap; }
+.entry-brand { color: #193d3c; font-size: 21px; font-weight: 800; letter-spacing: -.6px; text-decoration: none; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.entry-mountain { font-size: 34px; line-height: 1; }
+.entry-nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.entry-nav a { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 650; color: #526077; text-decoration: none; }
+.entry-nav a[aria-current="page"] { background: #193d3c; color: white; }
+.entry-nav a:hover:not([aria-current]) { background: #e1eae9; color: #193d3c; }
+.entry-lock { background: white; color: #526077; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+.entry-home { max-width: 1148px; padding: 60px 24px 48px; margin: auto; }
+.entry-welcome { max-width: 700px; margin-bottom: 36px; }
+.entry-welcome .eyebrow { color: #346763; font-weight: 700; }
+.entry-welcome h1 { font-size: clamp(32px, 4.5vw, 52px); line-height: 1.13; letter-spacing: -1.7px; color: #193d3c; margin: 18px 0 22px; }
+.entry-welcome > p:last-child { color: #526077; font-size: 17px; line-height: 1.65; max-width: 590px; }
+.entry-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.entry-choice { padding: 28px; border: 1px solid #dce5e6; background: white; border-radius: 22px; box-shadow: 0 8px 25px #193d3c08; display: flex; flex-direction: column; color: #193d3c; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.entry-choice:hover { transform: translateY(-3px); box-shadow: 0 14px 35px #193d3c15; }
+.entry-icon { width: 58px; height: 58px; border-radius: 16px; background: #e5f2ee; color: #2c6e5d; display: grid; place-items: center; margin-bottom: 28px; }
+.entry-choice-logging .entry-icon { background: #edf2ff; color: #3b5ca0; }
+.entry-choice-workspace .entry-icon { background: #f0ede8; color: #79634c; }
+.entry-kicker { font-size: 12px; color: #637088; margin-bottom: 10px; }
+.entry-choice h2 { font-size: 23px; letter-spacing: -.5px; }
+.entry-choice p { color: #526077; font-size: 15px; line-height: 1.6; margin: 14px 0 24px; flex: 1; }
+.entry-access { font-size: 12px; color: #637088; margin-bottom: 15px; }
+.entry-action { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-top: 18px; border-top: 1px solid #e5eceb; font-weight: 700; font-size: 14px; }
+.entry-hint { text-align: center; color: #637088; font-size: 13px; margin-top: 28px; }
+.entry-gate { max-width: 500px; margin: 44px auto; padding: 0 20px 40px; }
+.entry-gate .subtitle { line-height: 1.6; margin-bottom: 24px; }
+.entry-gate .entry-icon { margin-bottom: 20px; }
+.entry-back { display: inline-block; margin-top: 24px; color: #526077; font-size: 14px; }
+.entry-booking { max-width: 1132px; margin: auto; padding: 24px 16px 48px; }
+.entry-site .page { padding-top: 24px; }
+.entry-site .quick-intake-shell { position: static; background: transparent; width: min(660px, 100%); padding: 0; display: block; }
+.entry-site .quick-intake-card { width: 100%; max-height: none; padding: 30px; box-shadow: 0 8px 25px #193d3c08; }
+.entry-site .quick-intake-card .subtitle { margin: 10px 0 24px; }
+.entry-site .quick-choice-grid.two-up { grid-template-columns: 1fr 1fr; }
+.entry-site .quick-intake-step-title { margin-bottom: 4px; }
+.entry-site .status { overflow-wrap: anywhere; }
+.entry-site a:focus-visible, .entry-site button:focus-visible { outline: 3px solid #3979ba; outline-offset: 4px; }
+@media (max-width: 900px) { .entry-header { gap: 16px; } .entry-nav { flex-basis: 100%; margin-right: -172px; } .entry-choices { gap: 12px; } .entry-choice { padding: 22px; } }
+@media (max-width: 680px) {
+ .entry-header { padding: 20px 16px 12px; padding-right: 142px; }
+ .entry-nav { margin-right: -126px; gap: 4px; }
+ .entry-nav a { padding: 10px; font-size: 12px; }
+ .entry-header .entry-lock { margin-right: -126px; }
+ .entry-home { padding: 32px 16px; }
+ .entry-welcome { margin-bottom: 24px; }
+ .entry-welcome h1 { letter-spacing: -1px; }
+ .entry-choices { grid-template-columns: 1fr; gap: 14px; }
+ .entry-choice { padding: 22px; }
+ .entry-icon { width: 48px; height: 48px; margin-bottom: 18px; }
+ .entry-choice p { margin: 10px 0 16px; }
+ .entry-site .quick-intake-card { padding: 24px 20px; }
+ .language-switch span { display: none; }
+ .entry-gate { margin-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .entry-choice { transition: none; } }

@@ -83,6 +83,9 @@ const getBackupSheets = (payload) => {
     ? payload.accounting_entries
     : payload?.costs?.entries;
   const accountingSheets = [
+    { name: "maintenance", rows: buildExcelRows(payload?.maintenance?.entries) },
+    { name: "maintenance_parts", rows: buildExcelRows((payload?.maintenance?.entries || []).flatMap((entry) => (entry.parts || []).map((part) => ({ service_id: entry.id, service_title: entry.title, service_date: entry.date || "", ...part })))) },
+    { name: "van_finance_plan", rows: buildExcelRows([payload?.maintenance?.finance_plan || {}]) },
     { name: "accounting_entries", rows: buildExcelRows(accountingEntries) },
     { name: "accounting_settings", rows: buildExcelRows([payload?.accounting_settings || {}]) },
     { name: "accounting_monthly_closes", rows: buildExcelRows(payload?.accounting_monthly_closes) },

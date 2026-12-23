@@ -6,6 +6,7 @@ import {
   fuelEfficiencyStatus,
   isSuspiciousFuelEfficiency,
   missedMarkerFallsBetweenFills,
+  modeledFuelIntervalForEstimate,
 } from "./fuelTracking";
 
 const previousFill = { id: "previous", timestamp: "2026-07-01T10:00:00Z", odometer_km: 1000, missed: false };
@@ -134,5 +135,31 @@ describe("buildFuelEfficiencyIntervals", () => {
     );
 
     expect(intervals).toEqual([]);
+  });
+
+  it("excludes estimated period liters from measured efficiency", () => {
+    const intervals = buildFuelEfficiencyIntervals(
+      [
+        { ...previousFill, liters: 40, cost_chf: 80 },
+        { id: "estimate", timestamp: "2026-07-20T10:00:00Z", period_start: "2026-07-03", period_end: "2026-07-20", estimated: true, odometer_km: null, liters: 100, cost_chf: 200 },
+        { ...currentFill, liters: 60, cost_chf: 120 },
+      ],
+      trips,
+    );
+    expect(intervals).toEqual([]);
+    expect(fuelEfficiencyStatus({ estimated: true })).toBe("Period estimate · excluded from efficiency");
+  });
+});
+
+describe("modeledFuelIntervalForEstimate", () => {
+  it("adds the missed liters to the recorded full fill for the full odometer interval", () => {
+    const entries = [
+      { id: "previous", timestamp: "2026-09-02T13:11:06Z", odometer_km: 317612, liters: 64.8 },
+      { id: "estimate", timestamp: "2026-09-26T21:58:00Z", period_start: "2026-09-03", period_end: "2026-09-26", distance_km: 2963, estimated: true, liters: 222.22 },
+      { id: "next", timestamp: "2026-09-27T21:58:00Z", odometer_km: 320575, liters: 83.98 },
+    ];
+    const result = modeledFuelIntervalForEstimate(entries[1], entries);
+    expect(result.liters).toBeCloseTo(306.2);
+    expect(result.litersPer100Km).toBeCloseTo(10.33, 2);
   });
 });

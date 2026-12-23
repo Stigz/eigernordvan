@@ -12,12 +12,71 @@ body {
   margin: 0;
 }
 
+.language-switch {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+}
+
+.language-switch span {
+  padding: 0 7px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.language-switch button {
+  min-width: 36px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.language-switch button.active {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.language-switch button:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  .language-switch {
+    position: absolute;
+  }
+
+  .quick-intake-shell .quick-intake-card {
+    padding-top: 58px;
+  }
+
+  .quick-intake-shell .quick-intake-close {
+    top: 58px;
+  }
+}
+
 .page {
   min-height: 100vh;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 24px 16px 48px;
+  padding: 72px 16px 48px;
   position: relative;
 }
 
@@ -62,8 +121,13 @@ body {
   color: #475569;
 }
 
+.quick-intake-card .subtitle {
+  margin: 8px 0 16px;
+  line-height: 1.5;
+}
+
 .quick-intake-step-title {
-  margin: -8px 0 0;
+  margin: 0;
   font-size: 20px;
 }
 
@@ -213,6 +277,63 @@ h2 {
 .form-actions {
   display: flex;
   gap: 10px;
+}
+
+.diesel-fallback-button,
+.diesel-back-button {
+  align-self: flex-start;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #1e40af;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diesel-fallback-button:hover,
+.diesel-back-button:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.diesel-fallback-button:focus-visible,
+.diesel-back-button:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.diesel-estimate-result {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 14px;
+}
+
+.diesel-estimate-result p {
+  margin: 8px 0;
+}
+
+.diesel-estimate-options {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.diesel-estimate-options summary {
+  color: #1e40af;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.diesel-estimate-options[open] {
+  display: grid;
+  gap: 16px;
 }
 
 .submit {
@@ -506,6 +627,113 @@ th {
   margin: 6px 0 0;
   color: #64748b;
   font-size: 12px;
+}
+
+.cost-forecast-layout {
+  display: grid;
+  min-width: 0;
+}
+
+.cost-forecast-card {
+  gap: 24px;
+  min-width: 0;
+}
+
+.cost-forecast-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cost-forecast-remaining-card {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.cost-forecast-note {
+  border-left: 4px solid #60a5fa;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #eff6ff;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cost-forecast-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cost-forecast-section .table-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.cost-forecast-section > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cost-forecast-section > header > strong {
+  color: #334155;
+  font-size: 14px;
+}
+
+.cost-forecast-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cost-forecast-status.paid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.cost-forecast-status.upcoming {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.cost-forecast-status.missing {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.cost-forecast-amount-due {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.cost-forecast-basis {
+  color: #64748b;
+}
+
+.cost-forecast-history {
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 959px) {
+  .cost-forecast-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cost-forecast-section > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 620px) {
+  .cost-forecast-summary-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .line-chart-shell {
@@ -2132,6 +2360,130 @@ th {
   max-width: 260px;
   white-space: normal;
   color: #475569;
+}
+
+.fuel-history-table .fuel-type-cell,
+.fuel-history-table .fuel-efficiency-cell {
+  min-width: 150px;
+  max-width: 190px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fuel-history-table .note-cell {
+  width: 175px;
+  min-width: 175px;
+  max-width: 175px;
+  vertical-align: top;
+}
+
+.fuel-note-details summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fuel-note-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.fuel-note-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.fuel-note-open-label,
+.fuel-note-close-label {
+  display: block;
+  margin-top: 4px;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fuel-note-close-label,
+.fuel-note-details[open] .fuel-note-open-label,
+.fuel-note-details[open] .fuel-note-preview {
+  display: none;
+}
+
+.fuel-note-details[open] .fuel-note-close-label {
+  display: block;
+}
+
+.fuel-note-full {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+@media (max-width: 700px) {
+  .fuel-history-table,
+  .fuel-history-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .fuel-history-table thead {
+    display: none;
+  }
+
+  .fuel-history-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+  }
+
+  .fuel-history-table tbody td,
+  .fuel-history-table .fuel-type-cell,
+  .fuel-history-table .fuel-efficiency-cell,
+  .fuel-history-table .note-cell {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .fuel-history-table tbody td[data-label]::before {
+    display: block;
+    margin-bottom: 2px;
+    color: #64748b;
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .fuel-history-table tbody td:nth-child(3),
+  .fuel-history-table tbody td:nth-child(8),
+  .fuel-history-table tbody td:nth-child(9),
+  .fuel-history-table tbody td:nth-child(10),
+  .fuel-history-table tbody .empty-cell {
+    grid-column: 1 / -1;
+  }
+
+  .fuel-history-table .fuel-note-empty {
+    display: none;
+  }
+
+  .fuel-history-table .row-actions {
+    flex-wrap: wrap;
+  }
 }
 
 .person-ledger-totals {

@@ -1,3 +1,5 @@
+import { rentalIncomeEntries } from "./rentalIncome";
+
 export const accountingPeople = ["Nic", "Luki", "Kayla", "Jeanne"];
 
 export const accountingBucketOptions = [
@@ -399,6 +401,7 @@ const bookingNights = (booking) => {
 };
 
 const resolveBookingPerson = (booking, people) => {
+  if (booking.pricing_policy === "day_v1") return "";
   const candidates = [booking.user_name, booking.person, booking.guest_name, booking.paid_by, booking.paid_to];
   return candidates.find((candidate) => people.includes(candidate)) || "";
 };
@@ -473,7 +476,7 @@ export const calculateAccountingProjection = ({
   const nightsByPerson = emptyPersonMap(people);
   const bucketTotals = emptyPersonMap(accountingBucketOptions.map((option) => option.id));
   const nightLivingChargesByPerson = emptyPersonMap(people);
-  const normalizedCosts = costEntries.map(normalizeCostEntryForAccounting);
+  const normalizedCosts = [...costEntries, ...rentalIncomeEntries(trips, people)].map(normalizeCostEntryForAccounting);
   const liveCostEntries = normalizedCosts.filter((entry) => entry.affects_live_balance && dateInPeriod(entry.date, period));
   const historicalCostEntries = normalizedCosts.filter((entry) => entry.historical);
   const periodTrips = trips.filter((trip) => dateInPeriod(trip.timestamp, period));

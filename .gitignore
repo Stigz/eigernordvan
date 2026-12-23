@@ -8,6 +8,9 @@ backend/dist/
 # Terraform
 infra/.terraform/
 infra/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
 
 # Private exports and operational artifacts
 backups/

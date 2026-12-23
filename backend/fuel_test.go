@@ -17,6 +17,41 @@ func TestValidateFuelAcceptsValidPayload(t *testing.T) {
 	}
 }
 
+func TestEstimatedFuelRequiresConsistentPeriodAndLiters(t *testing.T) {
+	request := fuelRequest{
+		UserName: "Luki", Estimated: true,
+		PeriodStart: "2026-07-01", PeriodEnd: "2026-07-31", Date: "2026-07-31",
+		DistanceKM: 2000, PriceCHFPerLiter: 2, LitersPer100KM: 12,
+		FuelCostCHF: 500, Liters: 250,
+	}
+	if err := validateFuel(request); err != nil {
+		t.Fatalf("valid estimated entry rejected: %v", err)
+	}
+	if got := fuelEventType(request); got != "fuel_estimated" {
+		t.Fatalf("event type = %q", got)
+	}
+	request.Liters = 240
+	if err := validateFuel(request); err == nil {
+		t.Fatal("expected inconsistent estimated liters to fail")
+	}
+	request.Liters = 250
+	request.PeriodEnd = "2026-06-30"
+	if err := validateFuel(request); err == nil {
+		t.Fatal("expected invalid period to fail")
+	}
+}
+
+func TestEstimatedFuelRecordKeepsEstimateMetadata(t *testing.T) {
+	record, ok := (eventRecord{
+		ID: "estimate", Timestamp: "2026-07-31T12:00:00Z", UserName: "Luki", EventType: "fuel_estimated",
+		Liters: floatPtr(250), FuelCostCHF: floatPtr(500), PeriodStart: "2026-07-01", PeriodEnd: "2026-07-31",
+		DistanceKM: floatPtr(2000), PriceCHFPerLiter: floatPtr(2), LitersPer100KM: floatPtr(12),
+	}).asFuel()
+	if !ok || !record.Estimated || record.PeriodStart != "2026-07-01" || record.Liters != 250 || record.FuelCostCHF != 500 {
+		t.Fatalf("estimated record lost metadata: %#v", record)
+	}
+}
+
 func TestValidateFuelRejectsMissingUserName(t *testing.T) {
 	err := validateFuel(fuelRequest{
 		UserName:    "",

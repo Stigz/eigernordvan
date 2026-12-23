@@ -1,3 +1,5 @@
+import { rentalIncomeEntries, rentalSummary } from "./rentalIncome";
+
 const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 const canonicalPerson = (value, people) => {
@@ -56,7 +58,7 @@ export const buildKmPersonTotals = (trips = [], people = [], excludedName = "Ver
 
 export const buildDieselPersonTotals = (fuelEntries = [], people = []) => {
   const totals = Object.fromEntries(
-    people.map((person) => [person, { person, fills: 0, liters: 0, paidCHF: 0 }]),
+    people.map((person) => [person, { person, fills: 0, estimatedEntries: 0, liters: 0, paidCHF: 0 }]),
   );
   let totalLiters = 0;
   let totalCostCHF = 0;
@@ -76,6 +78,7 @@ export const buildDieselPersonTotals = (fuelEntries = [], people = []) => {
       return;
     }
     totals[person].fills += 1;
+    if (entry.estimated) totals[person].estimatedEntries += 1;
     totals[person].liters += liters;
     totals[person].paidCHF += costCHF;
   });
@@ -126,7 +129,7 @@ export const buildSimpleAccounting = ({
   let sharedPotExpensesCHF = 0;
   let sharedPotIncomeCHF = 0;
 
-  costEntries.filter(isLiveCostEntry).forEach((entry) => {
+  [...costEntries, ...rentalIncomeEntries(trips, people)].filter(isLiveCostEntry).forEach((entry) => {
     const amount = Number(entry?.amount_chf) || 0;
     if (!(amount > 0)) {
       return;
@@ -196,6 +199,7 @@ export const buildSimpleAccounting = ({
   return {
     people: peopleRows,
     usageRanking: [...peopleRows].sort((a, b) => b.km - a.km || a.person.localeCompare(b.person)),
+    rental: rentalSummary(trips, people),
     kmTotals,
     dieselTotals,
     kmRateCHF: money(kmRate),

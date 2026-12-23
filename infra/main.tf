@@ -311,6 +311,18 @@ resource "aws_apigatewayv2_route" "work_put_route" {
   target    = "integrations/${aws_apigatewayv2_integration.trip_integration.id}"
 }
 
+resource "aws_apigatewayv2_route" "maintenance_get_route" {
+  api_id    = aws_apigatewayv2_api.trip_api.id
+  route_key = "GET /maintenance"
+  target    = "integrations/${aws_apigatewayv2_integration.trip_integration.id}"
+}
+
+resource "aws_apigatewayv2_route" "maintenance_put_route" {
+  api_id    = aws_apigatewayv2_api.trip_api.id
+  route_key = "PUT /maintenance"
+  target    = "integrations/${aws_apigatewayv2_integration.trip_integration.id}"
+}
+
 resource "aws_apigatewayv2_route" "costs_get_route" {
   api_id    = aws_apigatewayv2_api.trip_api.id
   route_key = "GET /costs"
