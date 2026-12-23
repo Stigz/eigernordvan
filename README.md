@@ -13,9 +13,9 @@ If a correction is needed in the future, the system should write a new event tha
 - **API:** API Gateway HTTP (`/trip`, `/trips`, `/bookings`, `/work`, `/costs`)
 - **Storage:** DynamoDB tables for ledger, bookings, monthly work log, and costs (`id` primary key)
 
-The booking page offers overnight stays and same-day rentals. Guests pick up the van with a full diesel tank and refill it before returning it. They can leave the distance blank to see the minimum rental price and a question mark for unknown costs. Supplying a distance estimates diesel for the entire trip at 13 L/100 km using the dated Swiss TCS average. Guests pay for fuel at the pump. The booking and accounting amounts exclude it.
+The booking page offers overnight stays and same-day rentals. Overnight guests pick up the van with a full diesel tank and refill it before returning it. Day rentals include diesel in the kilometre rate. Guests can leave the distance blank to see the minimum rental price and a question mark for unknown costs. For overnight stays, supplying a distance estimates diesel for the entire trip at 13 L/100 km using the dated Swiss TCS average. Overnight guests pay for fuel at the pump. The booking and accounting amounts exclude it.
 
-- **Day rentals** use one date and local pick-up and return times. The price is CHF 10 plus CHF 0.60 for every kilometre. There is no cleaning fee. Adjacent time slots are allowed.
+- **Day rentals** use one date and local pick-up and return times. The price is CHF 10 plus CHF 0.50 for every kilometre, including diesel. There is no cleaning fee. Adjacent time slots are allowed.
 - **Overnight stays** cost CHF 75 per night from November through March and CHF 100 per night from April through October. Each night includes 200 km. Extra kilometres cost CHF 0.50 each and standard cleaning costs CHF 100. Each occupied night uses its own date to determine the rate. The return date is free for new bookings.
 
 Owners can update payment and actual kilometres after saving. Previous fixed-rate bookings keep their agreed rates unless the owner applies seasonal pricing. See the [booking rules and API](docs/booking-calendar-plan.md).

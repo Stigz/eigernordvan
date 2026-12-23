@@ -23,11 +23,11 @@ The first step asks for the booking type, dates or times and optional estimated 
 
 ### Day rentals
 
-A day rental uses one calendar date and two local times, with pickup before return. Adjacent bookings can share a boundary. The rental costs CHF 10 plus CHF 0.60 per kilometre, with no cleaning fee or kilometre allowance. It adds zero nights to accounting.
+A day rental uses one calendar date and two local times, with pickup before return. Adjacent bookings can share a boundary. The rental costs CHF 10 plus CHF 0.50 per kilometre including diesel, with no cleaning fee or kilometre allowance. It adds zero nights to accounting.
 
-### Diesel for both rental types
+### Diesel for overnight stays
 
-The van has a full tank on pickup and must be returned full. The page estimates diesel for all kilometres, including those covered by the overnight allowance, at 13 L/100 km. It adds the estimate to the displayed trip budget only. The rental amount excludes diesel. A missing distance leaves the mileage and diesel amounts unknown, shows the minimum rental price and sets `km_pending` until the owner enters a distance. An explicit zero is a known distance.
+The van has a full tank on pickup and must be returned full. The page estimates diesel for all kilometres, including those covered by the overnight allowance, at 13 L/100 km. It adds the estimate to the displayed trip budget only. The rental amount excludes diesel. A missing distance leaves the mileage and diesel amounts unknown. For both rental types it shows the minimum rental price and sets `km_pending` until the owner enters a distance. An explicit zero is a known distance.
 
 ### Overnight stays
 

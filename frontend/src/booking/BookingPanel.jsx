@@ -85,6 +85,7 @@ const sortBookingsByDate = (items) =>
 export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false, people = [] }) {
   const [bookingForm, setBookingForm] = useState(initialBookingForm);
   const [bookingStage, setBookingStage] = useState("estimate");
+  const [confirmedDayRental, setConfirmedDayRental] = useState(false);
   const [bookingEditId, setBookingEditId] = useState("");
   const [bookingStatus, setBookingStatus] = useState({ state: "idle", message: "" });
   const [dieselPrice, setDieselPrice] = useState(fallbackDieselPrice);
@@ -372,6 +373,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
         setBookingForm(bookingFormFromRecord(payload));
         setBookingStage("manage");
       } else {
+        setConfirmedDayRental(isDayRental);
         setBookingForm(initialBookingForm);
         setBookingStage("confirmed");
       }
@@ -381,6 +383,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
     }
   };
 
+  const noticeForDayRental = bookingStage === "confirmed" ? confirmedDayRental : isDayRental;
   const dateFields = <BookingDates form={bookingForm} dayRental={isDayRental} onChange={handleBookingChange} reservedSlots={reservedSlots} />;
   const availabilityState = bookingTableState.state === "success" ? availability.state : bookingTableState.state;
   const availabilityMessages = {
@@ -403,7 +406,9 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
           <h1>{bookingStage === "estimate" ? "Check dates and price" : bookingStage === "booking" ? "Make your booking" : bookingStage === "confirmed" ? "Your booking is saved" : "Booking details"}</h1>
           {bookingStage === "manage"
             ? <p className="subtitle">Update the booking, payment and final kilometres here.</p>
-            : <p className="booking-tank">You get the van with a full tank. Please fill up with diesel before returning it.</p>}
+            : noticeForDayRental
+              ? <p className="booking-tank">Diesel is included in the price per kilometre.</p>
+              : <p className="booking-tank">You get the van with a full tank. Please fill up with diesel before returning it.</p>}
         </header>
 
         {bookingStage === "confirmed" && <div className="booking-step"><p className="subtitle">Your dates are reserved. The van team handles payment and any changes to your booking.</p><button type="button" className="cancel" onClick={() => { setBookingStage("estimate"); setBookingStatus({ state: "idle", message: "" }); }}>Check another trip</button></div>}
@@ -456,7 +461,7 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
                 : `${formatSwissDate(bookingForm.start_date)} to ${formatSwissDate(bookingForm.end_date)}`}</strong>
               <span><span>Van rental</span> · <RentalAmount total={bookingPreview.total} kmKnown={hasEstimatedKm} /></span>
               {isDayRental && <small>CHF {dayBaseCHF} + CHF {dayKmRate.toFixed(2)}/km</small>}
-              <small><span>Diesel at the pump</span> · {hasEstimatedKm ? `≈ CHF ${diesel.toFixed(2)} (${bookingForm.day_km} km)` : "?"}</small>
+              {!isDayRental && <small><span>Diesel at the pump</span> · {hasEstimatedKm ? `≈ CHF ${diesel.toFixed(2)} (${bookingForm.day_km} km)` : "?"}</small>}
             </div>
             <label className="field">
               <span>Guest name</span>

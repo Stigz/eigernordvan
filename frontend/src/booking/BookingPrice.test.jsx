@@ -46,12 +46,14 @@ describe("guest booking", () => {
     }
   });
 
-  it("keeps diesel separate from the day rental and omits overnight charges", () => {
+  it("includes diesel in the day rate and omits overnight charges", () => {
     const html = renderPrice("100", true);
-    for (const value of ["CHF 10.00", "CHF 60.00", "CHF 70.00", "CHF 27.56", "CHF 97.56"]) {
+    for (const value of ["CHF 10.00", "100 km × CHF 0.50", "CHF 50.00", "CHF 60.00"]) {
       expect(html).toContain(value);
     }
-    expect(html).not.toMatch(/cleaning|night|Included distance/i);
+    expect(html).not.toMatch(/cleaning|night|Included distance|diesel/i);
+    expect(renderPrice("", true)).not.toMatch(/diesel/i);
+    expect(translateText("Diesel is included in the price per kilometre.")).toBe("Der Diesel ist im Kilometerpreis inbegriffen.");
   });
 
   it("also estimates diesel for overnight kilometres within the allowance", () => {

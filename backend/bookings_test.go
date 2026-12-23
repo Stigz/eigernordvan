@@ -210,12 +210,12 @@ func TestDayRentalPriceStorageAndPayment(t *testing.T) {
 	req.DayKM, req.KMRate, req.CleaningFee, req.IncludedKMPerDay, req.NightlyRate = &km, &override, &override, &override, &override
 	req.PaidTo, req.PaymentStatus = &paidTo, "paid"
 	record, err := normalizeAndValidateBooking(req)
-	if err != nil || record.KMPending || record.EstimateTotal != 70 || record.KMRate != 0.60 || record.CleaningFeeIncluded ||
+	if err != nil || record.KMPending || record.EstimateTotal != 60 || record.KMRate != 0.50 || record.CleaningFeeIncluded ||
 		record.CleaningFee != 0 || record.Nights != 0 || record.NightlyRate != 0 || record.IncludedKMPerDay != 0 {
 		t.Fatalf("wrong day rate: %+v %v", record, err)
 	}
 	projection, err := buildAccountingProjection(accountingProjectionInput{Period: "2027-01", Bookings: []bookingRecord{record}})
-	if err != nil || projection.SharedPot.ExternalIncomeCHF != 70 || projection.NightsByPerson[paidTo] != 0 {
+	if err != nil || projection.SharedPot.ExternalIncomeCHF != 60 || projection.NightsByPerson[paidTo] != 0 {
 		t.Fatalf("expected only the guest's rental income: %+v %v", projection.SharedPot, err)
 	}
 	km = 0

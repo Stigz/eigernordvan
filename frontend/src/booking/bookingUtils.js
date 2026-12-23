@@ -4,7 +4,7 @@ export const sharedOwnerNames = ["Luki", "Nic", "Kayla", "Jeanne"];
 export const seasonalPricingPolicy = "seasonal_v1";
 export const dayPricingPolicy = "day_v1";
 export const dayBaseCHF = 10;
-export const dayKmRate = 0.60;
+export const dayKmRate = 0.50;
 export const litersPer100Km = 13;
 export const fallbackDieselPrice = { date: "2026-12-17", chf_per_liter: 2.12 };
 

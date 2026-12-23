@@ -40,16 +40,16 @@ export default function BookingPrice({ preview, dayRental, diesel, price }) {
         <div className="booking-total">
           <dt>Van rental</dt><dd><RentalAmount total={preview.total} kmKnown={kmKnown} /></dd>
         </div>
-        <div>
+        {!dayRental && <div>
           <dt>Diesel at the pump
             <small className="booking-rate-season">{litersPer100Km} L/100 km · {chf(price.chf_per_liter)}/L</small>
             <small className="booking-rate-season"><a href="https://www.tcs.ch/de/camping-reisen/reiseinformationen/wissenswertes/fahrkosten-gebuehren/benzinpreise-schweiz.php" target="_blank" rel="noreferrer">TCS · {formatSwissDate(price.date)}</a></small>
           </dt>
           <dd>{chf(diesel)}</dd>
-        </div>
-        {kmKnown && <div className="booking-total"><dt>Estimated cost with diesel</dt><dd>{chf(preview.total + diesel)}</dd></div>}
+        </div>}
+        {!dayRental && kmKnown && <div className="booking-total"><dt>Estimated cost with diesel</dt><dd>{chf(preview.total + diesel)}</dd></div>}
       </dl>
-      <p>{kmKnown ? "The final rental price depends on the kilometres driven." : "Enter your estimated km to include diesel and mileage costs."}</p>
+      <p>{kmKnown ? "The final rental price depends on the kilometres driven." : dayRental ? "Enter your estimated km to see the full price." : "Enter your estimated km to include diesel and mileage costs."}</p>
     </article>
   );
 }

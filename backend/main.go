@@ -2003,7 +2003,7 @@ func normalizeAndValidateBooking(payload bookingRequest) (bookingRecord, error) 
 		if status != "booked" {
 			return bookingRecord{}, errors.New("day rentals must have booked status")
 		}
-		nightlyRate, cleaningFee, includedKMPerDay, kmRate = 0, 0, 0, 0.60
+		nightlyRate, cleaningFee, includedKMPerDay, kmRate = 0, 0, 0, 0.50
 		cleaningFeeIncluded = false
 	}
 
