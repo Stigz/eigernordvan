@@ -16,6 +16,12 @@ provider "aws" {
   region = var.aws_region
 }
 
+# CloudFront only accepts certificates from us-east-1.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+}
+
 locals {
   frontend_content_types = {
     html = "text/html"
@@ -483,8 +489,32 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
   signing_protocol                  = "sigv4"
 }
 
+# DNS is managed at Infomaniak: www is a CNAME to CloudFront, the bare domain
+# redirects to www, and the two certificate validation CNAMEs must stay in place
+# so that the certificate can renew automatically.
+import {
+  to = aws_acm_certificate.site
+  id = "arn:aws:acm:us-east-1:816620072181:certificate/da16cd36-2f08-49e3-baae-add0be32f607"
+}
+
+resource "aws_acm_certificate" "site" {
+  provider                  = aws.us_east_1
+  domain_name               = var.site_domain
+  subject_alternative_names = ["www.${var.site_domain}"]
+  validation_method         = "DNS"
+
+  tags = {
+    Project = var.project_name
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "aws_cloudfront_distribution" "frontend" {
   enabled             = true
+  aliases             = ["www.${var.site_domain}"]
   default_root_object = "index.html"
 
   origin {
@@ -531,7 +561,9 @@ resource "aws_cloudfront_distribution" "frontend" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    acm_certificate_arn      = aws_acm_certificate.site.arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
 }
 

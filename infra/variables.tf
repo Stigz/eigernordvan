@@ -51,3 +51,9 @@ variable "enable_frontend_public_policy" {
   description = "Whether to attach a public-read bucket policy for the frontend."
   default     = false
 }
+
+variable "site_domain" {
+  type        = string
+  description = "Custom domain for the website. The site is served from its www subdomain."
+  default     = "eigernordvan.ch"
+}

@@ -20,6 +20,8 @@ The booking page offers overnight stays and same-day rentals. Overnight guests p
 
 Owners can update payment and actual kilometres after saving. Previous fixed-rate bookings keep their agreed rates unless the owner applies seasonal pricing. See the [booking rules and API](docs/booking-calendar-plan.md).
 
+The website is served at **https://www.eigernordvan.ch**. The domain and its DNS are managed at Infomaniak: `www` is a CNAME to CloudFront, the bare domain redirects to `www`, and the two `acm-validations.aws` CNAMEs must stay so that the HTTPS certificate can renew. The original CloudFront address keeps working.
+
 The start page offers three clearly separated entry points: **Van buchen** (`#book`) for public availability, price estimates and guest booking; **Diesel & km erfassen** (`#log`) for guided entry without history/accounting; and **Verwaltung** (`#workspace/km`) for the full workspace. The header lets visitors switch sections or return to the start at any time. Management requires the shared passcode, remembers access for the browser tab/session, and offers a lock button. Old workspace links still open their original view after unlocking; `#booking` opens standalone booking. This is a lightweight frontend access gate for the existing high-trust setup, not server-side authentication. Public booking loads anonymised availability and does not display owner booking records or editing/payment controls.
 
 The site offers a DE/EN switch in the upper right. German is the default for new visitors; the selection is saved in the browser for later visits.
