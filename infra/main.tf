@@ -207,7 +207,7 @@ resource "aws_apigatewayv2_api" "trip_api" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_headers = ["content-type"]
+    allow_headers = ["content-type", "authorization"]
     allow_methods = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
     allow_origins = ["*"]
     max_age       = 3600
@@ -399,6 +399,12 @@ resource "aws_apigatewayv2_stage" "trip_stage" {
   api_id      = aws_apigatewayv2_api.trip_api.id
   name        = "$default"
   auto_deploy = true
+
+  route_settings {
+    route_key              = aws_apigatewayv2_route.receipts["POST /receipts/session"].route_key
+    throttling_burst_limit = 5
+    throttling_rate_limit  = 1
+  }
 }
 
 resource "aws_lambda_permission" "allow_apigw" {

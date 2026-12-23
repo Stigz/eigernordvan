@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import App from "./App";
 import BookingPanel from "./booking/BookingPanel";
 import { entryRouteFromHash, isWorkspaceUnlocked, saveWorkspaceAccess } from "./entryNavigation";
+import { saveReceiptSession, startReceiptSession } from "./receipts";
 import "./entryShell.css";
 
 const copy = {
@@ -56,6 +57,7 @@ export default function EntryShell({ language }) {
   const [unlocked, setUnlocked] = useState(isWorkspaceUnlocked);
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState(false);
+  const [opening, setOpening] = useState(false);
   useEffect(() => {
     const followHash = () => {
       setRoute(entryRouteFromHash(window.location.hash));
@@ -68,13 +70,20 @@ export default function EntryShell({ language }) {
   }, []);
   const unlock = async (event) => {
     event.preventDefault();
-    if (!(await matchesPasscode(passcode))) { setError(true); return; }
+    if (opening) return;
+    setOpening(true);
+    if (!(await matchesPasscode(passcode))) { setError(true); setOpening(false); return; }
+    // A receipt service outage must not block the existing ledger or booking tools.
+    try { await startReceiptSession(import.meta.env.VITE_API_URL, passcode.trim()); }
+    catch { saveReceiptSession(null); }
+    setOpening(false);
     saveWorkspaceAccess(true);
     setUnlocked(true);
     setPasscode("");
     setError(false);
   };
   const lock = () => {
+    saveReceiptSession(null);
     saveWorkspaceAccess(false);
     setUnlocked(false);
     window.location.hash = "start";
@@ -107,7 +116,7 @@ export default function EntryShell({ language }) {
       <section className="card"><span className="entry-icon"><EntryIcon kind="workspace"/></span><p className="eyebrow">{t.team}</p><h1>{t.gateTitle}</h1><p className="subtitle">{t.gateText}</p>
         <form className="form" onSubmit={unlock}><label className="field"><span>{t.passcode}</span><input type="password" value={passcode} onChange={(event) => { setPasscode(event.target.value); setError(false); }} autoFocus autoComplete="current-password" required aria-invalid={error} aria-describedby={error ? "passcode-error" : undefined}/></label>
           {error && <p className="status error" id="passcode-error" role="alert">{t.wrong}</p>}
-          <button className="submit" type="submit">{t.unlock}</button>
+          <button className="submit" type="submit" disabled={opening}>{opening ? "…" : t.unlock}</button>
         </form><a className="entry-back" href="#start">← {t.back}</a>
       </section>
     </main>}

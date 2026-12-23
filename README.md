@@ -153,6 +153,14 @@ This stores and retrieves the Costs workspace state for shared expense, income, 
 
 `POST /costs`, `PUT /costs/{id}`, and `DELETE /costs/{id}` are also supported for per-entry create/update/delete operations.
 
+### Private receipts
+
+In **Finanzen → Belege & Kosten**, attach one PDF, JPG or PNG (up to 4 MiB) when saving an expense or later under **Details**. **Beleg** opens the download control. A failed upload leaves the saved cost in place. Retry from its row. This never creates another charge.
+
+The receipt service checks the team passcode on the server and issues a 12-hour session. Locking the workspace clears it from the tab. Reopen management to renew access. Keep the verifier in `backend/receipts/service.mjs` aligned with the existing workspace gate when changing the team passcode. The general ledger API retains its previous access model. Do not put private document details in the cost description or notes.
+
+The original files live under `receipts/<cost-id>` in the private versioned backup bucket, subject to the bucket's existing 3,650-day lifecycle. Only the authenticated receipt endpoints list, read and create attachments. The JSON and Excel exports contain no receipt files or download links. Deleting a cost leaves its file in private storage and removes access through the app. Uploads cannot overwrite an existing file.
+
 For private accounting, use `shared_pot` as the virtual shared konto in settlement transfers. A monthly payment from Nic into the pot is recorded as `type: "transfer"`, `from_person: "Nic"`, `to_person: "shared_pot"`, `bucket: "settlement"`, and `allocation_basis: "none"`. A reimbursement from the pot to someone who paid a shared bill personally uses `from_person: "shared_pot"` and `to_person` as that person.
 
 `GET /accounting/settings` and `PUT /accounting/settings`

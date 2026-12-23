@@ -40,6 +40,8 @@ import {
 import { buildKmModeOptions, namePresets } from "./quickIntakeFlow";
 import SimpleAccountingPanel from "./SimpleAccountingPanel";
 import { dialogText } from "./siteLanguage";
+import { ExpenseReceipt, ReceiptPicker, useReceipts } from "./ExpenseReceipt";
+import { validReceipt } from "./receipts";
 import { buildDieselPersonTotals, buildKmPersonTotals } from "./simpleAccounting";
 
 const apiUrl = import.meta.env.VITE_API_URL;
@@ -879,6 +881,8 @@ export default function App({ mode = "workspace" }) {
   const skipNextWorkPersistRef = useRef(false);
 
   const apiBaseUrl = useMemo(() => normalizeApiBaseUrl(apiUrl), []);
+  const receiptInput = useRef(null);
+  const receipts = useReceipts(apiBaseUrl, activeView === "costs" && !isLogging);
   const vanWorkspace = useVanWorkspace(apiBaseUrl, !isLogging);
   const latestEndKm = useMemo(
     () => (trips.length === 0 ? null : Math.max(...trips.map((trip) => trip.end_km))),
@@ -2009,6 +2013,12 @@ export default function App({ mode = "workspace" }) {
 
   const handleCostSubmit = async (event) => {
     event.preventDefault();
+    if (costSyncStatus.state === "loading") return;
+    const receipt = receiptInput.current?.files?.[0];
+    if (receipt && !validReceipt(receipt)) {
+      setCostSyncStatus({ state: "error", message: "Choose a PDF, JPG or PNG up to 4 MB." });
+      return;
+    }
     if (costForm.source_id && costState.entries.some((entry) => entry.source_type === "maintenance" && entry.source_id === costForm.source_id)) {
       setCostSyncStatus({ state: "error", message: "Für diesen Service ist bereits ein Kostenbeleg erfasst." });
       return;
@@ -2079,6 +2089,7 @@ export default function App({ mode = "workspace" }) {
       }
     }
     setCostState((prev) => ({ entries: [savedEntry, ...(prev.entries || [])] }));
+    if (receiptInput.current) receiptInput.current.value = "";
     setCostForm((prev) => ({
       ...initialCostForm,
       date: formatDateISO(new Date()),
@@ -2088,7 +2099,15 @@ export default function App({ mode = "workspace" }) {
       funding_account: prev.funding_account,
       allocation_basis: prev.allocation_basis,
     }));
-    setCostSyncStatus({ state: "success", message: "Cost entry saved." });
+    if (receipt) {
+      try {
+        await receipts.attach(savedEntry.id, receipt);
+      } catch {
+        setCostSyncStatus({ state: "error", message: "Expense saved. Upload failed. Attach the receipt to the saved expense below." });
+        return;
+      }
+    }
+    setCostSyncStatus({ state: "success", message: receipt ? "Expense and receipt saved." : "Cost entry saved." });
   };
 
   const handleDeleteCostEntry = async (id) => {
@@ -3253,6 +3272,9 @@ export default function App({ mode = "workspace" }) {
                   <span>Notes</span>
                   <input name="notes" value={costForm.notes} onChange={handleCostFormChange} placeholder="Optional" />
                 </label>
+                {costForm.type === "expense" && apiBaseUrl && (receipts.error
+                  ? <p className="subtitle" role="status">{receipts.error}</p>
+                  : <ReceiptPicker inputRef={receiptInput} disabled={!receipts.ids || costSyncStatus.state === "loading"} />)}
                 <label className="checkline">
                   <input
                     type="checkbox"
@@ -3263,7 +3285,7 @@ export default function App({ mode = "workspace" }) {
                   <span>Historical/audit only (exclude from live settlement decisions)</span>
                 </label>
                 <div className="form-actions">
-                  <button className="submit" type="submit">
+                  <button className="submit" type="submit" disabled={costSyncStatus.state === "loading"}>
                     Add cost entry
                   </button>
                   <button className="cancel" type="button" onClick={handleImportHistoricalDataset}>
@@ -3414,7 +3436,11 @@ export default function App({ mode = "workspace" }) {
                         <tr key={entry.id}>
                           <td>{formatSwissDate(entry.date)}</td>
                           <td>{entry.type}</td>
-                          <td data-no-translate="">{entry.description}</td>
+                          <td>
+                            <span data-no-translate="">{entry.description}</span>
+                            {entry.type === "expense" && receipts.ids && <ExpenseReceipt base={apiBaseUrl}
+                              entry={entry} attached={receipts.ids.has(entry.id)} attach={receipts.attach} />}
+                          </td>
                           <td>{categoryLabelMap[entry.category] || entry.category}</td>
                           <td>
                             {(accountingBucketLabelMap[entry.bucket] || entry.bucket) ?? "—"}

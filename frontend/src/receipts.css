@@ -1,0 +1,19 @@
+.receipt-picker summary, .expense-receipt summary {
+  color: #475569;
+  cursor: pointer;
+  font-size: 0.82rem;
+  width: fit-content;
+}
+.expense-receipt { margin-top: 4px; }
+.expense-receipt summary { color: #305c88; font-size: 0.75rem; }
+.receipt-picker label, .expense-receipt label {
+  display: grid;
+  gap: 6px;
+  padding-block: 8px;
+  color: #52637b;
+  font-size: 0.8rem;
+}
+.expense-receipt button { margin-top: 6px; }
+.receipt-picker input, .expense-receipt input { max-width: min(240px, 55vw); }
+.expense-receipt small { display: block; max-width: 220px; white-space: normal; overflow-wrap: anywhere; color: #475569; }
+.expense-receipt small[role="alert"] { color: #9f1239; }

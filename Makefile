@@ -9,6 +9,8 @@ build-backend:
 	cd backend && GOOS=linux GOARCH=amd64 go build -o dist/bootstrap
 
 package-backend: build-backend
+	node --test backend/receipts/service.test.mjs
+	cd backend/receipts && zip -q -j ../dist/receipts.zip index.mjs service.mjs
 	cd backend/dist && zip -q -j lambda.zip bootstrap
 
 terraform-init:

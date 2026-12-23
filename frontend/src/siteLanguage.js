@@ -20,6 +20,17 @@ export const saveLanguage = (language) => {
 // The ledger's stored values and API contracts stay language independent.
 // These are interface labels only; amounts, names and saved notes are untouched.
 const german = {
+  "Attach receipt (optional)": "Beleg anhängen (optional)",
+  "Attach receipt": "Beleg anhängen",
+  "Receipt": "Beleg",
+  "Download receipt": "Beleg herunterladen",
+  "PDF, JPG or PNG · max. 4 MB": "PDF, JPG oder PNG · max. 4 MB",
+  "Choose a PDF, JPG or PNG up to 4 MB.": "Bitte PDF, JPG oder PNG mit maximal 4 MB wählen.",
+  "Expense saved. Upload failed. Attach the receipt to the saved expense below.": "Ausgabe gespeichert. Der Upload ist fehlgeschlagen. Hänge den Beleg unten an die gespeicherte Ausgabe an.",
+  "Expense and receipt saved.": "Ausgabe und Beleg gespeichert.",
+  "Sign in again to access receipts.": "Für den Zugriff auf Belege bitte die Verwaltung sperren und neu öffnen.",
+  "A receipt already exists. Refresh to see it.": "Dieser Beleg ist bereits gespeichert. Lade die Seite neu, um ihn anzuzeigen.",
+  "Could not access the receipt. Try again.": "Kein Zugriff auf den Beleg. Bitte nochmals versuchen.",
   "Renter / reference (optional)": "Mieter / Referenz (optional)",
   "e.g. Roman": "z. B. Roman",
   "e.g. 15": "z. B. 15",
