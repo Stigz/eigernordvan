@@ -222,6 +222,23 @@ button.day-cell:focus-visible {
   font-weight: 700;
 }
 
+.booking-insurance {
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.booking-insurance input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #193d3c;
+}
+
 .booking-tank {
   margin: 12px 0 0;
   padding: 10px 12px;

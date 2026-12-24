@@ -78,6 +78,18 @@ This runs:
 3. `terraform init` and `terraform apply` in `infra/`
 4. frontend build, S3 sync, and CloudFront invalidation
 
+### Telegram notifications
+
+The backend posts a short German message to a Telegram chat whenever a booking, trip, fuel fill or single accounting entry is added, changed or deleted. Historical imports are skipped. Telegram problems never block a save.
+
+Create a bot with `@BotFather`, add it to the chat and write `/start` there. Then run the setup script and the Deploy workflow. The script asks for the token without showing it, sends a test message and stores both values as GitHub Actions secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), never in this public repository:
+
+```bash
+./scripts/telegram-setup.sh
+```
+
+Without both secrets, notifications stay off. A manual `make deploy` needs `TF_VAR_telegram_bot_token` and `TF_VAR_telegram_chat_id`, otherwise it turns them off.
+
 ## API contract
 `POST /trip`
 ```json

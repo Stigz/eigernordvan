@@ -26,6 +26,8 @@ import BookingDates from "./BookingDates";
 import BookingPrice, { RentalAmount } from "./BookingPrice";
 import "./bookingPanel.css";
 
+export const insuranceConfirmation = "I confirm that my private liability insurance covers driving other people’s vehicles (“Lenker fremder Fahrzeuge”).";
+
 const initialBookingForm = {
   booking_type: "guest",
   internal_owner: sharedOwnerNames[0],
@@ -46,6 +48,7 @@ const initialBookingForm = {
   paid_by: "",
   paid_to: "",
   notes: "",
+  insurance_confirmed: false,
 };
 
 const bookingFormFromRecord = (booking) => {
@@ -296,6 +299,10 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
       setBookingStatus({ state: "error", message: "Check availability and booking details before saving." });
       return;
     }
+    if (bookingStage === "booking" && !bookingForm.insurance_confirmed) {
+      setBookingStatus({ state: "error", message: "Please confirm your liability insurance before booking." });
+      return;
+    }
     setBookingStatus({ state: "loading", message: isEditingBooking ? "Saving booking changes..." : "Saving booking..." });
 
     try {
@@ -473,6 +480,10 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
             <label className="field">
               <span>Note for this booking (optional)</span>
               <input type="text" name="notes" value={bookingForm.notes} onChange={handleBookingChange} />
+            </label>
+            <label className="checkbox-row booking-insurance">
+              <input type="checkbox" name="insurance_confirmed" checked={bookingForm.insurance_confirmed} onChange={handleBookingChange} required />
+              <span>{insuranceConfirmation}</span>
             </label>
             <p className="booking-condition">{canViewBookingDetails ? "You can record payment and final kilometres after saving." : "The van team will arrange payment and record the final kilometres after your trip."}</p>
             <div className="form-actions">

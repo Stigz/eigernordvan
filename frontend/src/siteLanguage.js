@@ -160,6 +160,8 @@ const german = {
   "Continue to booking": "Weiter zur Buchung",
   "Back to estimate": "Zurück zur Schätzung",
   "Confirm booking": "Buchung bestätigen",
+  "I confirm that my private liability insurance covers driving other people’s vehicles (“Lenker fremder Fahrzeuge”).": "Ich bestätige, dass meine Privathaftpflicht «Lenker fremder Fahrzeuge» abdeckt.",
+  "Please confirm your liability insurance before booking.": "Bitte bestätige vor dem Buchen deine Haftpflichtversicherung.",
   "Booking details": "Buchungsdetails",
   "Check dates and price": "Daten und Preis prüfen",
   "Make your booking": "Buchung erstellen",

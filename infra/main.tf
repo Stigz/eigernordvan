@@ -200,6 +200,8 @@ resource "aws_lambda_function" "trip_logger" {
       BOOKING_TABLE_NAME = aws_dynamodb_table.bookings.name
       WORK_TABLE_NAME    = aws_dynamodb_table.work_planner.name
       COST_TABLE_NAME    = aws_dynamodb_table.costs.name
+      TELEGRAM_BOT_TOKEN = var.telegram_bot_token
+      TELEGRAM_CHAT_ID   = var.telegram_chat_id
     }
   }
 

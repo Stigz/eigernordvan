@@ -269,6 +269,7 @@ type handler struct {
 	costTableName    string
 	corsOrigin       string
 	db               *dynamodb.Client
+	telegram         telegramNotifier
 }
 
 func main() {
@@ -307,6 +308,7 @@ func main() {
 		costTableName:    costTableName,
 		corsOrigin:       corsOrigin,
 		db:               dynamodb.NewFromConfig(cfg),
+		telegram:         newTelegramNotifier(os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID")),
 	}
 
 	lambda.Start(h.handle)
@@ -555,6 +557,7 @@ func (h *handler) handleCreateTrip(ctx context.Context, request events.APIGatewa
 			log.Printf("put open trip failed: %v", err)
 			return h.respondError(http.StatusInternalServerError, "failed to store trip"), nil
 		}
+		h.telegram.notify(ctx, tripMessage("gestartet", tripRecord{Timestamp: now.Format(time.RFC3339), UserName: payload.UserName, StartKM: *payload.StartKM, RentalNote: payload.RentalNote}))
 		return h.respond(http.StatusOK, map[string]any{
 			"id":            itemID,
 			"event_type":    "trip_manual_open",
@@ -636,6 +639,7 @@ func (h *handler) handleCreateTrip(ctx context.Context, request events.APIGatewa
 		Confirmation: "Trip logged. Thanks for keeping the habit simple.",
 	}
 
+	h.telegram.notify(ctx, tripMessage("erfasst", tripRecord{Timestamp: now.Format(time.RFC3339), UserName: userName, StartKM: startKM, EndKM: endKM, RentalNote: payload.RentalNote}))
 	return h.respond(http.StatusOK, response), nil
 }
 
@@ -748,6 +752,7 @@ func (h *handler) handleCreateFuel(ctx context.Context, request events.APIGatewa
 		return h.respondError(http.StatusInternalServerError, "failed to store fuel event"), nil
 	}
 
+	h.telegram.notify(ctx, fuelMessage("erfasst", now.Format(time.RFC3339), payload))
 	return h.respond(http.StatusOK, map[string]any{
 		"id":            itemID,
 		"timestamp":     now.Format(time.RFC3339),
@@ -882,6 +887,7 @@ func (h *handler) handleUpdateTrip(ctx context.Context, request events.APIGatewa
 		return h.respondError(http.StatusInternalServerError, "failed to update trip"), nil
 	}
 
+	h.telegram.notify(ctx, tripMessage("geändert", tripRecord{Timestamp: now.Format(time.RFC3339), UserName: payload.UserName, StartKM: *payload.StartKM, EndKM: *payload.EndKM, RentalNote: payload.RentalNote}))
 	return h.respond(http.StatusOK, map[string]any{
 		"id":            id,
 		"delta_km":      deltaKM,
@@ -927,6 +933,7 @@ func (h *handler) handleDeleteTrip(ctx context.Context, id string) (events.APIGa
 		return h.respondError(http.StatusInternalServerError, "failed to delete trip"), nil
 	}
 
+	h.telegram.notify(ctx, tripMessage("gelöscht", existing))
 	return h.respond(http.StatusOK, map[string]string{"status": "deleted"}), nil
 }
 
@@ -993,6 +1000,7 @@ func (h *handler) handleUpdateFuel(ctx context.Context, request events.APIGatewa
 		return h.respondError(http.StatusInternalServerError, "failed to update fuel event"), nil
 	}
 
+	h.telegram.notify(ctx, fuelMessage("geändert", now.Format(time.RFC3339), payload))
 	return h.respond(http.StatusOK, map[string]any{
 		"id":            id,
 		"timestamp":     now.Format(time.RFC3339),
@@ -1064,6 +1072,7 @@ func (h *handler) handleCreateBooking(ctx context.Context, request events.APIGat
 	created.ID = id
 	created.CreatedAt = now
 	created.UpdatedAt = now
+	h.telegram.notify(ctx, bookingMessage("erfasst", created))
 	return h.respond(http.StatusOK, created), nil
 }
 
@@ -1186,6 +1195,7 @@ func (h *handler) handleUpdateBooking(ctx context.Context, request events.APIGat
 		return h.respondError(http.StatusInternalServerError, "failed to update booking"), nil
 	}
 
+	h.telegram.notify(ctx, bookingMessage("geändert", normalized))
 	return h.respond(http.StatusOK, normalized), nil
 }
 
@@ -1224,6 +1234,7 @@ func (h *handler) handleDeleteBooking(ctx context.Context, id string) (events.AP
 		}
 		return h.respondError(http.StatusInternalServerError, "failed to delete booking"), nil
 	}
+	h.telegram.notify(ctx, bookingMessage("gelöscht", existing))
 	return h.respond(http.StatusOK, map[string]string{"status": "deleted"}), nil
 }
 
@@ -1578,6 +1589,7 @@ func (h *handler) handleCreateCost(ctx context.Context, request events.APIGatewa
 		}
 		return h.respondError(http.StatusInternalServerError, "failed to store cost entry"), nil
 	}
+	h.telegram.notify(ctx, costMessage("erfasst", entry))
 	return h.respond(http.StatusOK, entry), nil
 }
 
@@ -1615,6 +1627,7 @@ func (h *handler) handleUpdateCost(ctx context.Context, request events.APIGatewa
 		}
 		return h.respondError(http.StatusInternalServerError, "failed to update cost entry"), nil
 	}
+	h.telegram.notify(ctx, costMessage("geändert", entry))
 	return h.respond(http.StatusOK, entry), nil
 }
 
@@ -1652,6 +1665,7 @@ func (h *handler) handleDeleteCost(ctx context.Context, id string) (events.APIGa
 		}
 		return h.respondError(http.StatusInternalServerError, "failed to delete cost entry"), nil
 	}
+	h.telegram.notify(ctx, costMessage("gelöscht", existing))
 	return h.respond(http.StatusOK, map[string]string{"id": trimmedID}), nil
 }
 

@@ -57,3 +57,17 @@ variable "site_domain" {
   description = "Custom domain for the website. The site is served from its www subdomain."
   default     = "eigernordvan.ch"
 }
+
+variable "telegram_bot_token" {
+  type        = string
+  description = "Telegram bot token for change notifications. Empty turns them off."
+  default     = ""
+  sensitive   = true
+}
+
+variable "telegram_chat_id" {
+  type        = string
+  description = "Telegram chat that receives change notifications."
+  default     = ""
+  sensitive   = true
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import BookingPrice from "./BookingPrice";
 import BookingDates from "./BookingDates";
-import BookingPanel from "./BookingPanel";
+import BookingPanel, { insuranceConfirmation } from "./BookingPanel";
 import { calculateBookingPreview, dayPricingPolicy, estimateDiesel } from "./bookingUtils";
 import { translateText } from "../siteLanguage";
 
@@ -25,6 +25,10 @@ describe("guest booking", () => {
     expect(html).toContain("Estimated km (optional)");
     expect(translateText("Day rental")).toBe("Tagesmiete");
     expect(translateText("From CHF 10.00")).toBe("Ab CHF 10.00");
+  });
+
+  it("asks for the liability cover in German", () => {
+    expect(translateText(insuranceConfirmation)).toBe("Ich bestätige, dass meine Privathaftpflicht «Lenker fremder Fahrzeuge» abdeckt.");
   });
 
   it("asks for one date, two times and lists occupied hours", () => {
