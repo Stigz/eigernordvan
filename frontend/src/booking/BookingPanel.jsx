@@ -82,7 +82,7 @@ const sortBookingsByDate = (items) =>
     return (left.start_date || "").localeCompare(right.start_date || "");
   });
 
-export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false, people = [] }) {
+export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false, people = [], photo = null }) {
   const [bookingForm, setBookingForm] = useState(initialBookingForm);
   const [bookingStage, setBookingStage] = useState("estimate");
   const [confirmedDayRental, setConfirmedDayRental] = useState(false);
@@ -401,14 +401,17 @@ export default function BookingPanel({ apiBaseUrl, canViewBookingDetails = false
   return (
     <div className="panel-grid">
       <section className="card booking-flow">
-        <header>
-          <p className="eyebrow">Booking</p>
-          <h1>{bookingStage === "estimate" ? "Check dates and price" : bookingStage === "booking" ? "Make your booking" : bookingStage === "confirmed" ? "Your booking is saved" : "Booking details"}</h1>
-          {bookingStage === "manage"
-            ? <p className="subtitle">Update the booking, payment and final kilometres here.</p>
-            : noticeForDayRental
-              ? <p className="booking-tank">Diesel is included in the price per kilometre.</p>
-              : <p className="booking-tank">You get the van with a full tank. Please fill up with diesel before returning it.</p>}
+        <header className={photo ? "booking-header-photo" : undefined}>
+          {photo}
+          <div>
+            <p className="eyebrow">Booking</p>
+            <h1>{bookingStage === "estimate" ? "Check dates and price" : bookingStage === "booking" ? "Make your booking" : bookingStage === "confirmed" ? "Your booking is saved" : "Booking details"}</h1>
+            {bookingStage === "manage"
+              ? <p className="subtitle">Update the booking, payment and final kilometres here.</p>
+              : noticeForDayRental
+                ? <p className="booking-tank">Diesel is included in the price per kilometre.</p>
+                : <p className="booking-tank">You get the van with a full tank. Please fill up with diesel before returning it.</p>}
+          </div>
         </header>
 
         {bookingStage === "confirmed" && <div className="booking-step"><p className="subtitle">Your dates are reserved. The van team handles payment and any changes to your booking.</p><button type="button" className="cancel" onClick={() => { setBookingStage("estimate"); setBookingStatus({ state: "idle", message: "" }); }}>Check another trip</button></div>}

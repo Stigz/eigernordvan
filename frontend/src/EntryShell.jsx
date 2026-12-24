@@ -3,12 +3,13 @@ import App from "./App";
 import BookingPanel from "./booking/BookingPanel";
 import { entryRouteFromHash, isWorkspaceUnlocked, saveWorkspaceAccess } from "./entryNavigation";
 import { saveReceiptSession, startReceiptSession } from "./receipts";
+import VanPhoto from "./VanPhoto";
 import "./entryShell.css";
 
 const copy = {
   de: {
     start: "Start", booking: "Van buchen", logging: "Diesel & km erfassen", workspace: "Verwaltung",
-    welcome: "Dein nächstes Van-Abenteuer beginnt hier.", intro: "Was möchtest du erledigen? Wähle den passenden Bereich – wir führen dich durch die nächsten Schritte.",
+    photo: "Der blaue Eigernordvan vor einem leuchtenden Abendhimmel", welcome: "Dein nächstes Van-Abenteuer beginnt hier.", intro: "Was möchtest du erledigen? Wähle den passenden Bereich – wir führen dich durch die nächsten Schritte.",
     bookText: "Prüfe freie Termine und den Preis. Danach kannst du den Van direkt buchen.",
     logText: "Gerade gefahren oder getankt? Erfasse Kilometerstand oder Tankbeleg in wenigen Schritten.",
     fullText: "Alle Buchungen, Abrechnungen und den Unterhalt des Vans verwalten.",
@@ -20,7 +21,7 @@ const copy = {
   },
   en: {
     start: "Home", booking: "Book the van", logging: "Log fuel & km", workspace: "Management",
-    welcome: "Your next van adventure starts here.", intro: "What would you like to do? Choose a section and we’ll guide you through the next steps.",
+    photo: "The blue Eigernordvan in front of a glowing sunset sky", welcome: "Your next van adventure starts here.", intro: "What would you like to do? Choose a section and we’ll guide you through the next steps.",
     bookText: "Check available dates and the price. Then book the van directly.",
     logText: "Just driven or filled up? Record your odometer or fuel receipt in a few steps.",
     fullText: "Manage all bookings, shared accounts and van maintenance.",
@@ -103,7 +104,10 @@ export default function EntryShell({ language }) {
       {unlocked && <button type="button" className="entry-lock" onClick={lock}>{t.lock}</button>}
     </header>
     {route.mode === "start" && <main className="entry-home" data-no-translate>
-      <section className="entry-welcome"><p className="eyebrow">EIGERNORDVAN · SHARED ADVENTURES</p><h1>{t.welcome}</h1><p>{t.intro}</p></section>
+      <section className="entry-hero">
+        <div className="entry-welcome"><p className="eyebrow">EIGERNORDVAN · SHARED ADVENTURES</p><h1>{t.welcome}</h1><p>{t.intro}</p></div>
+        <VanPhoto alt={t.photo} sizes="(max-width: 680px) 100vw, 600px"/>
+      </section>
       <div className="entry-choices">{choices.map((choice) => <a key={choice.mode} href={`#${choice.hash}`} className={`entry-choice entry-choice-${choice.mode}`}>
         <span className="entry-icon"><EntryIcon kind={choice.mode}/></span>
         <span className="entry-kicker">{choice.kicker}</span><h2>{choice.title}</h2><p>{choice.text}</p>
@@ -120,7 +124,7 @@ export default function EntryShell({ language }) {
         </form><a className="entry-back" href="#start">← {t.back}</a>
       </section>
     </main>}
-    {route.mode === "booking" && <main className="entry-booking"><BookingPanel apiBaseUrl={import.meta.env.VITE_API_URL} /></main>}
+    {route.mode === "booking" && <main className="entry-booking"><BookingPanel apiBaseUrl={import.meta.env.VITE_API_URL} photo={<VanPhoto alt={t.photo} sizes="(max-width: 1100px) 100vw, 400px"/>} /></main>}
     {(route.mode === "logging" || (route.mode === "workspace" && unlocked)) && <App key={route.mode} mode={route.mode} />}
   </div>;
 }

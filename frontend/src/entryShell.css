@@ -7,8 +7,11 @@
 .entry-nav a[aria-current="page"] { background: #193d3c; color: white; }
 .entry-nav a:hover:not([aria-current]) { background: #e1eae9; color: #193d3c; }
 .entry-lock { background: white; color: #526077; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; cursor: pointer; font: inherit; font-size: 13px; }
-.entry-home { max-width: 1148px; padding: 60px 24px 48px; margin: auto; }
-.entry-welcome { max-width: 700px; margin-bottom: 36px; }
+.entry-home { max-width: 1148px; padding: 36px 24px 48px; margin: auto; }
+.van-photo { display: block; width: 100%; height: auto; object-fit: cover; }
+.entry-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 48px; margin-bottom: 36px; }
+.entry-hero .van-photo { aspect-ratio: 4 / 3; object-position: 50% 70%; border-radius: 28px; box-shadow: 0 24px 60px #193d3c38; }
+.booking-header-photo .van-photo { aspect-ratio: 16 / 9; object-position: 50% 85%; border-radius: 16px; margin-bottom: 18px; }
 .entry-welcome .eyebrow { color: #346763; font-weight: 700; }
 .entry-welcome h1 { font-size: clamp(32px, 4.5vw, 52px); line-height: 1.13; letter-spacing: -1.7px; color: #193d3c; margin: 18px 0 22px; }
 .entry-welcome > p:last-child { color: #526077; font-size: 17px; line-height: 1.65; max-width: 590px; }
@@ -43,8 +46,9 @@
  .entry-nav { margin-right: -126px; gap: 4px; }
  .entry-nav a { padding: 10px; font-size: 12px; }
  .entry-header .entry-lock { margin-right: -126px; }
- .entry-home { padding: 32px 16px; }
- .entry-welcome { margin-bottom: 24px; }
+ .entry-home { padding: 12px 16px 32px; }
+ .entry-hero { grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px; }
+ .entry-hero .van-photo { order: -1; aspect-ratio: 3 / 2; border-radius: 20px; }
  .entry-welcome h1 { letter-spacing: -1px; }
  .entry-choices { grid-template-columns: 1fr; gap: 14px; }
  .entry-choice { padding: 22px; }
